@@ -399,9 +399,6 @@ main.settings > * { grid-area: auto; }
 .s-skip { color: var(--muted); }
 .s-skip .ic, .lg.s-skip { border-style: dotted; color: var(--muted); }
 .ev.skip { flex: 0; opacity: 0.8; background: color-mix(in srgb, var(--c) 5%, var(--surface)); }
-.skip-quick { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
-.skip-wd { min-width: 2.4rem; }
-.skip-wd.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .skip-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.9rem 1.2rem; max-height: 24rem; overflow: auto; padding: 0.1rem; }
 .skip-mtitle { font-weight: 650; font-size: 0.9rem; margin-bottom: 0.3rem; }
 .skip-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
@@ -418,21 +415,28 @@ main.settings > * { grid-area: auto; }
 .skip-day.fixed.on { opacity: 0.6; }
 
 /* ---------- Tabs im Event-Formular ---------- */
-.tabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--line); margin: 0.2rem 0 0.2rem; overflow-x: auto; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; border-bottom: 1px solid var(--line); margin: 0.2rem 0; }
 .tab {
   border: 0; background: none; padding: 0.55rem 0.8rem; cursor: pointer; color: var(--muted);
-  border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 600; white-space: nowrap;
+  font-weight: 600; white-space: nowrap;
   display: inline-flex; align-items: center; gap: 0.4rem;
 }
 .tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab[aria-selected="true"] { color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 .tab-badge:empty { display: none; }
 .tab-badge { font-size: 0.72rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); color: var(--accent); border-radius: 999px; padding: 0.05rem 0.45rem; }
 .tab-panel { min-height: 18rem; }
 .hint.warn { color: var(--danger); }
 
 /* Namen der Ausnahmetage */
-.skip-names { display: grid; gap: 0.4rem; }
+.skip-list { border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.8rem; background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+.skip-list h4 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.skip-names { display: grid; gap: 0.5rem; }
+.skip-names:empty { display: none; }
+/* Ab etwa 4 Tagen scrollt die Liste, der Kalender bleibt sichtbar */
+.skip-name-scroll { display: grid; gap: 0.4rem; max-height: 12.6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.2rem; }
+.skip-name-head { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 3%, var(--surface)); padding-bottom: 0.15rem; }
+.skip-names > .hint { margin: 0; }
 .skip-name-head, .skip-name-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.4rem; align-items: center; }
 .skip-name-head { font-size: 0.82rem; color: var(--muted); }
 .skip-name-day { font-size: 0.9rem; font-variant-numeric: tabular-nums; }

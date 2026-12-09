@@ -134,17 +134,19 @@ function renderSkipNames(days) {
     });
     return el;
   };
+  const rows = days.map((ds) => {
+    const when = `${WD_SHORT[parseYmd(ds).getDay()]} ${fmtDate(ds)}`;
+    return h('div', { class: 'skip-name-row' },
+      h('span', { class: 'skip-name-day', text: when }),
+      input(ds, 'label', 'frei', 20, `Name im Kalender für ${when}`),
+      input(ds, 'title', 'Ausnahmetag', 60, `Tagesbezeichnung für ${when}`),
+    );
+  });
   box.replaceChildren(
-    h('div', { class: 'skip-name-head', 'aria-hidden': 'true' },
-      h('span', { text: 'Tag' }), h('span', { text: 'Name im Kalender' }), h('span', { text: 'Tagesbezeichnung' })),
-    ...days.map((ds) => {
-      const when = `${WD_SHORT[parseYmd(ds).getDay()]} ${fmtDate(ds)}`;
-      return h('div', { class: 'skip-name-row' },
-        h('span', { class: 'skip-name-day', text: when }),
-        input(ds, 'label', 'frei', 20, `Name im Kalender für ${when}`),
-        input(ds, 'title', 'Ausnahmetag', 60, `Tagesbezeichnung für ${when}`),
-      );
-    }),
+    h('div', { class: 'skip-name-scroll', tabindex: '0', 'aria-label': 'Ausgewählte Ausnahmetage' },
+      h('div', { class: 'skip-name-head', 'aria-hidden': 'true' },
+        h('span', { text: 'Tag' }), h('span', { text: 'Name im Kalender' }), h('span', { text: 'Tagesbezeichnung' })),
+      ...rows),
     h('p', { class: 'hint', text: 'Der Name steht kurz in der Kalenderzelle, die Tagesbezeichnung beim Öffnen des Tages. Leer lassen für „frei“ bzw. „Ausnahmetag“.' }),
   );
 }

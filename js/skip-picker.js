@@ -1,11 +1,8 @@
 // Datumsauswahl mit Mehrfachauswahl für Ausnahmetage.
-// Zeigt die Monate des Eventzeitraums; einzelne Tage per Klick an/aus,
-// über die Wochentag-Knöpfe alle Tage eines Wochentags auf einmal.
-import { h, ymd, parseYmd, addDays, fmtShort } from './util.js';
+// Zeigt die Monate des Eventzeitraums; einzelne Tage per Klick an/aus.
+import { h, ymd, parseYmd, addDays } from './util.js';
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const WD_LONG = ['Montage', 'Dienstage', 'Mittwoche', 'Donnerstage', 'Freitage', 'Samstage', 'Sonntage'];
-const dowOf = (ds) => (parseYmd(ds).getDay() + 6) % 7; // 0 = Montag
 const MAX_DAYS = 367;
 
 export function createSkipPicker(root, summaryEl, onChange = () => {}) {
@@ -17,28 +14,11 @@ export function createSkipPicker(root, summaryEl, onChange = () => {}) {
 
   const inRange = (ds) => !!start && ds >= start && ds <= end;
   const selectable = (ds) => inRange(ds) && !blocked.has(ds) && !fixed.has(ds);
-  const rangeDays = () => {
-    const out = [];
-    if (!start) return out;
-    for (let d = parseYmd(start); ymd(d) <= end; d = addDays(d, 1)) out.push(ymd(d));
-    return out;
-  };
-  const weekdayState = (w) => {
-    const days = rangeDays().filter((d) => dowOf(d) === w && selectable(d));
-    return { days, all: days.length > 0 && days.every((d) => selected.has(d)) };
-  };
-
   function toggle(ds) {
     if (!selectable(ds)) return;
     if (selected.has(ds)) selected.delete(ds); else selected.add(ds);
     refresh();
   }
-  function toggleWeekday(w) {
-    const { days, all } = weekdayState(w);
-    for (const d of days) if (all) selected.delete(d); else selected.add(d);
-    refresh();
-  }
-
   // Zustand der vorhandenen Knöpfe aktualisieren (ohne neu zu bauen, damit der Fokus bleibt)
   function refresh() {
     for (const b of root.querySelectorAll('.skip-day')) {
@@ -46,17 +26,10 @@ export function createSkipPicker(root, summaryEl, onChange = () => {}) {
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    for (const b of root.querySelectorAll('.skip-wd')) {
-      const { days, all } = weekdayState(Number(b.dataset.wd));
-      b.disabled = !days.length;
-      b.setAttribute('aria-pressed', String(all));
-      b.classList.toggle('on', all);
-    }
     const list = get();
     summaryEl.textContent = list.length
-      ? `${list.length === 1 ? '1 Ausnahmetag' : `${list.length} Ausnahmetage`}: `
-        + list.map((d) => `${WD[dowOf(d)]} ${fmtShort(d)}`).join(', ')
-      : 'Keine Ausnahmetage.';
+      ? (list.length === 1 ? '1 Ausnahmetag ausgewählt' : `${list.length} Ausnahmetage ausgewählt`)
+      : 'Noch keine Ausnahmetage ausgewählt.';
     onChange(list);
   }
 
@@ -66,15 +39,6 @@ export function createSkipPicker(root, summaryEl, onChange = () => {}) {
       summaryEl.textContent = '';
       return;
     }
-    const quick = h('div', { class: 'skip-quick', role: 'group', 'aria-label': 'Alle Tage eines Wochentags umschalten' },
-      h('span', { class: 'hint', text: 'Alle:' }),
-      ...WD.map((n, w) => h('button', {
-        type: 'button', class: 'btn small skip-wd', 'data-wd': w, text: n,
-        title: `Alle ${WD_LONG[w]} im Zeitraum an- oder abwählen`, 'aria-label': `Alle ${WD_LONG[w]}`,
-        onclick: () => toggleWeekday(w),
-      })),
-    );
-
     const months = h('div', { class: 'skip-months' });
     const s = parseYmd(start);
     const e = parseYmd(end);
@@ -107,7 +71,7 @@ export function createSkipPicker(root, summaryEl, onChange = () => {}) {
       }
       months.append(h('div', { class: 'skip-month' }, h('div', { class: 'skip-mtitle', text: title }), grid));
     }
-    root.replaceChildren(quick, months);
+    root.replaceChildren(months);
     refresh();
   }
 
