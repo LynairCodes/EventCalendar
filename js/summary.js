@@ -259,29 +259,30 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
   const inline = (name, value) => fields.push({ name, value: String(value), inline: true });
   const block = (name, value) => fields.push({ name, value: cut(String(value), 1024), inline: false });
 
-  // Aufgaben
-  if (s.total) {
-    inline('🎲 Gewürfelt', `${plural(s.total, 'Aufgabe', 'Aufgaben')}${s.auto ? `\n*davon ${s.auto}× automatisch*` : ''}`);
-    inline('✅ Pünktlich gemeldet', `${s.onTime} von ${s.decided}`);
-    inline('↺ Als Strafe nachgeholt', String(s.late));
-    if (s.pending) inline('⏳ Frist läuft', String(s.pending));
-    if (s.alt) inline('🔁 Cooldown-Alternative', `${s.alt}×`);
-    if (s.preRolled) inline('🔮 Vorab gewürfelt', `${s.preRolled}×`);
-  }
-  if (e.daily_confirm) inline('📅 Tagesbestätigung', `${s.confirmed} von ${s.confDays} Tagen`);
-  if (s.activeDays) {
-    inline('🌟 Tage ohne Patzer', `${s.perfect} von ${s.activeDays}\n*${e.daily_confirm && s.total ? 'alles pünktlich und bestätigt' : e.daily_confirm ? 'bestätigt' : 'alles pünktlich gemeldet'}*`);
-    inline('🔥 Längste Serie', s.streak
-      ? `${plural(s.streak, 'Tag', 'Tage')} am Stück\n*${s.streak > 1 ? `${dm(s.streakStart)} – ${dm(s.streakEnd)}` : dm(s.streakEnd)}*`
-      : '–');
-  }
-  if (s.sameDay || s.nextDay) {
-    inline('⏰ Wann gemeldet', `${s.sameDay}× noch am Tag selbst\n${s.nextDay}× am Folgetag bis ${DEADLINE_HOUR} Uhr`);
-  }
-  if (s.avgLateDays != null) {
-    inline('⌛ Strafen nachgeholt', `Ø nach ${de(s.avgLateDays)} ${s.avgLateDays === 1 ? 'Tag' : 'Tagen'}\n*längstens ${plural(s.maxLateDays, 'Tag', 'Tage')}*`);
-  }
-  if (s.bestDay) inline('📆 Wochentage', `Lieblingstag: **${s.bestDay.name}** (${pct(s.bestDay.ratio)})\nSorgenkind: **${s.worstDay.name}** (${pct(s.worstDay.ratio)})`);
+  // Kennzahlen in festen Dreierreihen. Fehlt ein optionales Feld, füllt ein
+  // unsichtbarer Platzhalter die Lücke, damit die Reihen nicht verrutschen.
+  const f = (name, value) => ({ name, value: String(value), inline: true });
+  const rows = [
+    [
+      s.total ? f('🎲 Gewürfelt', `${plural(s.total, 'Aufgabe', 'Aufgaben')}${s.auto ? `\n*davon ${s.auto}× automatisch*` : ''}`) : null,
+      s.total ? f('✅ Pünktlich gemeldet', `${s.onTime} von ${s.decided}`) : null,
+      s.sameDay || s.nextDay ? f('⏰ Wann gemeldet', `${s.sameDay}× noch am Tag selbst\n${s.nextDay}× am Folgetag bis ${DEADLINE_HOUR} Uhr`) : null,
+    ],
+    [
+      s.alt ? f('🔁 Cooldown-Alternative', `${s.alt}×`) : null,
+      s.total ? f('↺ Als Strafe nachgeholt', String(s.late)) : null,
+      s.avgLateDays != null ? f('⌛ Strafen nachgeholt', `Ø nach ${de(s.avgLateDays)} ${s.avgLateDays === 1 ? 'Tag' : 'Tagen'}\n*längstens ${plural(s.maxLateDays, 'Tag', 'Tage')}*`) : null,
+    ],
+    [
+      s.bestDay ? f('📆 Wochentage', `Lieblingstag: **${s.bestDay.name}** (${pct(s.bestDay.ratio)})\nFaulenztag: **${s.worstDay.name}** (${pct(s.worstDay.ratio)})`) : null,
+      e.daily_confirm ? f('📅 Tagesbestätigung', `${s.confirmed} von ${s.confDays} Tagen`) : null,
+      s.pending ? f('⏳ Frist läuft', String(s.pending)) : null,
+    ],
+  ].map((r) => r.filter(Boolean)).filter((r) => r.length);
+  rows.forEach((r, i) => {
+    if (i < rows.length - 1) while (r.length < 3) r.push(f('\u200b', '\u200b'));
+    fields.push(...r);
+  });
 
   // Würfel: eine kompakte Zeile über die volle Breite, darunter häufigste | seltenste
   const d = s.dice;
@@ -357,7 +358,7 @@ export function buildMarkdown(e, s) {
   } else out.push('- Keine Tagesaufgaben');
   if (e.daily_confirm) out.push(`- Tagesbestätigung: ${s.confirmed} von ${s.confDays} Tagen${e.daily_label ? ` („${e.daily_label}“)` : ''}`);
   if (s.activeDays) out.push(`- Tage ohne Patzer: ${s.perfect} von ${s.activeDays}, längste Serie: ${plural(s.streak, 'Tag', 'Tage')} am Stück${s.streak ? ` (${dmy(s.streakStart)} – ${dmy(s.streakEnd)})` : ''}`);
-  if (s.bestDay) out.push(`- Lieblingstag: ${s.bestDay.name} (${pct(s.bestDay.ratio)}), Sorgenkind: ${s.worstDay.name} (${pct(s.worstDay.ratio)})`);
+  if (s.bestDay) out.push(`- Lieblingstag: ${s.bestDay.name} (${pct(s.bestDay.ratio)}), Faulenztag: ${s.worstDay.name} (${pct(s.worstDay.ratio)})`);
 
   const d = s.dice;
   if (d) {
