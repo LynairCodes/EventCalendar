@@ -4,6 +4,7 @@ export const CONFIRM = {
   open: { icon: '○', label: 'heute bestätigen' },
   waiting: { icon: '○', label: 'offen' },
   missed: { icon: '✗', label: 'nicht bestätigt' },
+  skip: { icon: '☾', label: 'frei' },
 };
 
 export const TASK = {
@@ -15,4 +16,5 @@ export const TASK = {
   missed: { icon: '–', label: 'nicht gewürfelt' },
   upcoming: { icon: '◇', label: 'vorab gewürfelt' },
   future: { icon: '', label: '' },
+  skip: { icon: '☾', label: 'Ausnahmetag, frei' },
 };

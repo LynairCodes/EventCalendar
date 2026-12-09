@@ -1,7 +1,7 @@
 // Monatsansicht und Tagesansicht
 import {
   state, gridDays, today, isChecker, isOwnEvent, findEvent,
-  slotStatus, slotCount, canConfirm, canWorkTask, pendingFor, deadlinePassed, berlinDate,
+  slotStatus, slotCount, canConfirm, canWorkTask, pendingFor, deadlinePassed, berlinDate, isSkipDay,
 } from './state.js';
 import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './actions.js';
 import { openEdit } from './event-form.js';
@@ -51,8 +51,16 @@ function eventBlock(e, ds) {
     summary.push(`Aufgabe ${s}: ${st.roll ? `${st.roll.task_text}, ` : ''}${TASK[st.status].label}`);
   }
 
+  // Ausnahmetag: nichts zu tun
+  const skip = isSkipDay(e, ds) && !lines.length;
+  if (skip) {
+    lines.push(line(TASK.skip.icon, 'frei', 's-skip'));
+    summary.push('Ausnahmetag, nichts zu tun');
+  }
+
   const cls = ['ev'];
-  if (future && !lines.length) cls.push('future');
+  if (skip) cls.push('skip');
+  else if (future && !lines.length) cls.push('future');
   if (pendingFor(e, ds)) cls.push('todo');
   return h('button', {
     type: 'button', class: cls.join(' '), vars: { '--c': color(e.id) },
@@ -80,7 +88,11 @@ export function renderDetail() {
         h('button', { class: 'btn danger-link', text: 'Event löschen', onclick: () => deleteEvent(e) }),
       ) : null,
     ),
-    (e.daily_confirm || state.eventChecks.has(`${e.id}|${day}`)) ? confirmSection(e, day) : null,
+    isSkipDay(e, day) ? h('section', { class: 'detail-sec' },
+      h('h4', { text: 'Ausnahmetag' }),
+      h('p', { class: 'hint', text: 'Dieser Tag gehört zum Event, aber es gibt keine Aufgabe und keine Bestätigung. Es kann also auch keine Strafe entstehen.' }),
+    ) : null,
+    (e.daily_confirm && !isSkipDay(e, day)) || state.eventChecks.has(`${e.id}|${day}`) ? confirmSection(e, day) : null,
     slotCount(e, day) > 0 ? taskSection(e, day) : null,
   );
 }

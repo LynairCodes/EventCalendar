@@ -1,11 +1,13 @@
 // Dialog "Neues Event" / "Event bearbeiten": Zeitraum, Würfelformel, Verteilung und Aufgabenliste
-import { sb, state, today } from './state.js';
+import { sb, state, today, deadlinePassed } from './state.js';
+import { createSkipPicker } from './skip-picker.js';
 import { load } from './data.js';
 import { Dice } from './dice.js';
 import { renderMarkdown } from './markdown.js';
 import { $, h, ymd, shiftYmd, parseYmd, dayCount, fmtPct, fmtDate, friendlyError, setStatus } from './util.js';
 
 let cf;
+let skipPicker;
 let distOpen = false;
 let editing = null; // Event, das gerade bearbeitet wird (null = neues Event)
 
@@ -58,6 +60,17 @@ function taskRow(numbers = '', text = '', cooldown = null, alt = '') {
   return item;
 }
 
+// Aufgaben pro Tag: ganze Zahl von 0 bis 5
+const MAX_TASKS_PER_DAY = 5;
+function tasksPerDay() {
+  const n = Math.round(Number(cf.tpd.value));
+  return Number.isFinite(n) ? Math.min(MAX_TASKS_PER_DAY, Math.max(0, n)) : 0;
+}
+function stepTasks(delta) {
+  cf.tpd.value = String(Math.min(MAX_TASKS_PER_DAY, Math.max(0, tasksPerDay() + delta)));
+  updateDiceUI();
+}
+
 function setMode(event) {
   editing = event;
   cf.reset();
@@ -87,7 +100,14 @@ function setPreview(on) {
 // Textfeld nur zeigen, wenn die tägliche Bestätigung aktiv ist
 function syncDailyConfirm() {
   $('daily-label-wrap').hidden = !cf.dailyconfirm.checked;
+  syncSkipSet();
 }
+
+// Ausnahmetage nur anbieten, wenn es überhaupt etwas zu tun gibt
+function syncSkipSet() {
+  $('skip-set').hidden = tasksPerDay() === 0 && !cf.dailyconfirm.checked;
+}
+const syncSkipRange = () => skipPicker.setRange(cf.start.value, cf.end.value);
 
 function openCreate() {
   setMode(null);
@@ -96,17 +116,30 @@ function openCreate() {
   cf.end.value = shiftYmd(cf.start.value, 6);
   cf.formula.value = '1d6';
   $('task-rows').replaceChildren(taskRow());
+  skipPicker.setLocks();
+  skipPicker.setRange(cf.start.value, cf.end.value);
+  skipPicker.setSelected([]);
   updateDiceUI();
   $('create-dialog').showModal();
 }
 
 export async function openEdit(e) {
-  const { data: tasks, error } = await sb
-    .from('event_tasks')
-    .select('text, numbers, cooldown_days, alt_text')
-    .eq('event_id', e.id)
-    .order('id');
-  if (error) { setStatus('Aufgaben konnten nicht geladen werden: ' + friendlyError(error), true); return; }
+  const [taskRes, rollRes, checkRes] = await Promise.all([
+    sb.from('event_tasks').select('text, numbers, cooldown_days, alt_text').eq('event_id', e.id).order('id'),
+    sb.from('daily_rolls').select('day').eq('event_id', e.id),
+    sb.from('event_checks').select('day').eq('event_id', e.id),
+  ]);
+  const error = taskRes.error || rollRes.error || checkRes.error;
+  if (error) { setStatus('Event konnte nicht geladen werden: ' + friendlyError(error), true); return; }
+  const tasks = taskRes.data;
+  const skip = e.skip_days || [];
+  // Gewürfelte oder bestätigte Tage können nicht mehr frei werden,
+  // vergangene Ausnahmetage bleiben frei
+  const used = new Set([...rollRes.data, ...checkRes.data].map((r) => r.day));
+  skipPicker.setLocks({
+    blocked: [...used].filter((d) => !skip.includes(d)),
+    fixed: skip.filter((d) => deadlinePassed(d)),
+  });
 
   setMode(e);
   cf.evtitle.value = e.title;
@@ -116,6 +149,8 @@ export async function openEdit(e) {
   syncDailyConfirm();
   cf.start.value = e.start_date;
   cf.end.value = e.end_date;
+  skipPicker.setRange(e.start_date, e.end_date);
+  skipPicker.setSelected(skip);
   cf.tpd.value = String(e.tasks_per_day);
   cf.formula.value = e.dice_expr || '1d6';
   const rows = tasks.map((t) => taskRow(formatNumbers(t.numbers), t.text, t.cooldown_days, t.alt_text || ''));
@@ -161,8 +196,9 @@ function renderDist(dist) {
 // Prüft Formel und Aufgabenliste und aktualisiert die Anzeige.
 // Rückgabe: { ok, ast, tasks } oder { ok: false, error }
 function updateDiceUI() {
-  const tpd = Number(cf.tpd.value);
+  const tpd = tasksPerDay();
   $('dice-set').hidden = tpd === 0;
+  syncSkipSet();
   $('toggle-dist').setAttribute('aria-expanded', String(distOpen));
   $('toggle-dist').textContent = distOpen ? 'Verteilung ausblenden' : 'Verteilung anzeigen';
   const info = $('formula-info');
@@ -281,7 +317,7 @@ async function submit(ev) {
   const dailyLabel = cf.dailylabel.value.trim();
   const start = cf.start.value;
   const end = cf.end.value;
-  const tpd = Number(cf.tpd.value);
+  const tpd = tasksPerDay();
   if (!title) { errEl.textContent = 'Gib einen Titel ein.'; cf.evtitle.focus(); return; }
   if (!start || !end) { errEl.textContent = 'Wähle Start- und Enddatum.'; return; }
   if (end < start) { errEl.textContent = 'Das Enddatum liegt vor dem Startdatum.'; return; }
@@ -289,7 +325,7 @@ async function submit(ev) {
 
   const payload = {
     p_title: title, p_daily_confirm: dailyConfirm, p_daily_label: dailyLabel || null, p_description: description || null, p_start: start, p_end: end, p_tasks_per_day: tpd,
-    p_dice_expr: null, p_dice_ast: null, p_tasks: [],
+    p_dice_expr: null, p_dice_ast: null, p_tasks: [], p_skip_days: skipPicker.get(),
   };
   if (tpd > 0) {
     const r = updateDiceUI();
@@ -330,10 +366,15 @@ async function submit(ev) {
 
 export function initEventForm() {
   cf = $('create-form');
+  skipPicker = createSkipPicker($('skip-cal'), $('skip-summary'));
+  cf.start.addEventListener('change', syncSkipRange);
+  cf.end.addEventListener('change', syncSkipRange);
   cf.addEventListener('input', (ev) => {
     if (ev.target.closest('#dice-set') || ev.target === cf.tpd) updateDiceUI();
   });
-  cf.tpd.addEventListener('change', updateDiceUI);
+  cf.tpd.addEventListener('change', () => { cf.tpd.value = String(tasksPerDay()); updateDiceUI(); });
+  cf.querySelectorAll('.stepper [data-step]').forEach((b) =>
+    b.addEventListener('click', () => stepTasks(Number(b.dataset.step))));
   $('desc-preview-btn').addEventListener('click', () => {
     setPreview($('desc-preview-btn').getAttribute('aria-pressed') !== 'true');
   });

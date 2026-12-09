@@ -1,7 +1,7 @@
 // Seitenleiste: aktuelles bzw. nächstes Event, offene Aufgaben und offene Strafen
 import {
   state, today, yesterday, serverNow, isChecker, isOwnEvent, taskOpen,
-  confirmStatus, slotStatus, slotCount, canConfirm, canWorkTask,
+  confirmStatus, slotStatus, slotCount, canConfirm, canWorkTask, isSkipDay, skipCount,
 } from './state.js';
 import { load } from './data.js';
 import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './actions.js';
@@ -43,18 +43,19 @@ function eventCard(e, current) {
     h('p', { class: 'eyebrow', text: current ? 'Aktuelles Event' : 'Nächstes Event' }),
     h('h3', { id: 'focus-title', text: e.title }),
     (e.daily_confirm && e.daily_label) ? h('p', { class: 'desc', text: `Täglich: ${e.daily_label}` }) : null,
-    h('p', { class: 'meta', text: `${fmtDate(e.start_date)} bis ${fmtDate(e.end_date)} · ${total} ${total === 1 ? 'Tag' : 'Tage'}` }),
+    h('p', { class: 'meta', text: `${fmtDate(e.start_date)} bis ${fmtDate(e.end_date)} · ${total} ${total === 1 ? 'Tag' : 'Tage'}${skipCount(e) ? `, davon ${skipCount(e)} frei` : ''}` }),
   );
 
   if (current) {
     // Mit täglicher Bestätigung: bestätigte Tage, sonst: wievielter Tag
     const dayNo = Math.min(total, dayCount(e.start_date, today()));
-    const [n, text] = e.daily_confirm
-      ? [confirmed, `${confirmed} von ${total} Tagen bestätigt`]
-      : [dayNo, `Tag ${dayNo} von ${total}`];
+    const needed = total - skipCount(e);
+    const [n, max, text] = e.daily_confirm
+      ? [confirmed, needed, `${confirmed} von ${needed} Tagen bestätigt`]
+      : [dayNo, total, `Tag ${dayNo} von ${total}`];
     card.append(
       h('p', { class: 'meta', text }),
-      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((n / total) * 100)}%` })),
+      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${max ? Math.round((n / max) * 100) : 100}%` })),
     );
   } else {
     countdownTarget = zonedEpoch(e.start_date, 0);
@@ -93,6 +94,17 @@ function openTasks(e) {
   const t = today();
   const y = yesterday();
   const items = [];
+
+  // Heute ist frei
+  if (inRange(e, t) && isSkipDay(e, t)) {
+    items.push(h('li', { class: 'item' },
+      h('span', { class: 'mark', 'aria-hidden': 'true', text: '☾' }),
+      h('div', { class: 'body' },
+        h('div', { class: 'text', text: 'Heute ist ein Ausnahmetag' }),
+        h('div', { class: 'meta', text: 'Keine Aufgabe und keine Bestätigung für heute.' }),
+      ),
+    ));
+  }
 
   // Gestern bestätigen
   if (inRange(e, y) && confirmStatus(e, y) === 'open') {

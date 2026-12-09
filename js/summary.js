@@ -56,7 +56,7 @@ export function computeSummary(e, data, opts = {}) {
 
   const s = {
     days: [], entries: [], openList: [],
-    total: 0, onTime: 0, late: 0, open: 0, pending: 0, auto: 0, alt: 0, preRolled: 0,
+    total: 0, onTime: 0, late: 0, open: 0, pending: 0, auto: 0, alt: 0, preRolled: 0, skipDays: 0,
     confirmed: 0, confirmPending: 0, perfect: 0, streak: 0, streakStart: null, streakEnd: null,
     sameDay: 0, nextDay: 0, lateDays: [],
   };
@@ -64,9 +64,16 @@ export function computeSummary(e, data, opts = {}) {
   const results = [];
   const wd = Array.from({ length: 7 }, () => ({ decided: 0, onTime: 0 }));
   let run = 0, runStart = null;
+  const skipSet = new Set(e.skip_days || []);
 
   for (let ds = e.start_date; ds <= e.end_date; ds = nextDay(ds)) {
     const rolls = rollsByDay.get(ds) || [];
+    // Ausnahmetag: zählt weder für Aufgaben noch für Bestätigungen, unterbricht keine Serie
+    if (skipSet.has(ds) && !rolls.length) {
+      s.skipDays++;
+      s.days.push({ day: ds, st: 'skip', conf: null, confPending: false });
+      continue;
+    }
     let dOpen = 0, dLate = 0, dPending = 0;
     for (const r of rolls) {
       const k = `${ds}|${r.slot}`;
@@ -120,10 +127,10 @@ export function computeSummary(e, data, opts = {}) {
   }
 
   s.dayCount = s.days.length;
-  s.activeDays = s.days.filter((d) => d.st !== 'none' && d.st !== 'pending').length;
+  s.activeDays = s.days.filter((d) => !['none', 'pending', 'skip'].includes(d.st)).length;
   s.pendingDays = s.days.filter((d) => d.st === 'pending').length;
   s.decided = s.total - s.pending;
-  s.confDays = s.dayCount - s.confirmPending;
+  s.confDays = s.dayCount - s.confirmPending - s.skipDays;
   s.manual = s.total - s.auto;
   s.topTasks = [...taskStats.values()].sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, 'de')).slice(0, 5);
   s.distinctTasks = taskStats.size;
@@ -211,7 +218,7 @@ function verdict(s) {
 // Discord-Markdown in Nutzertexten entschärfen
 export const escapeDiscord = (t) => String(t ?? '').replace(/[\\*_~`|>#[\]<]/g, '\\$&');
 const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + '…');
-const DAY_EMOJI = { perfect: '🟩', partial: '🟨', bad: '🟥', pending: '🟦', none: '⬜' };
+const DAY_EMOJI = { perfect: '🟩', partial: '🟨', bad: '🟥', pending: '🟦', skip: '🟪', none: '⬜' };
 const bar = (r) => { const n = Math.round(r * 10); return '▰'.repeat(n) + '▱'.repeat(10 - n); };
 
 export const colorInt = (id) => parseInt(COLORS[id % COLORS.length].slice(1), 16);
@@ -240,16 +247,17 @@ function fitLines(lines, total, max = 1000) {
 }
 
 export function buildEmbed(e, s, { siteUrl } = {}) {
-  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}`];
+  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
   if (s.score) {
     desc.push('', `${bar(s.score.ratio)}  **${pct(s.score.ratio)}** ${s.score.label}`, `*${verdict(s)}*`);
   }
   if (s.pendingDays) desc.push('*Zwischenstand: Für die letzten Tage läuft die Frist noch.*');
-  if (s.activeDays || s.pendingDays) {
+  if (s.activeDays || s.pendingDays || s.skipDays) {
     const grid = dayGrid(s);
     if (grid.length < 2600) {
       const legend = ['🟩 alles pünktlich', '🟨 nachgeholt oder unbestätigt', '🟥 offen'];
       if (s.pendingDays) legend.push('🟦 Frist läuft noch');
+      if (s.skipDays) legend.push('🟪 Ausnahmetag');
       legend.push('⬜ nichts fällig');
       desc.push('', '**Verlauf**', grid, `*${legend.join(' · ')}*`);
     }
@@ -342,7 +350,7 @@ const STATUS_MD = { done: '✅ pünktlich', late: '↺ als Strafe nachgeholt', p
 const mdCell = (t) => String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 export function buildMarkdown(e, s) {
-  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}`];
+  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
   if (s.score) out.push(`**${s.pendingDays ? 'Zwischenstand' : 'Ergebnis'}:** ${pct(s.score.ratio)} ${s.score.label}. ${verdict(s)}`);
 
   out.push('', '## Aufgaben', '');
@@ -396,10 +404,11 @@ export function buildMarkdown(e, s) {
       const list = byDay.get(day.day) || [null];
       list.forEach((en, i) => {
         const row = [i === 0 ? `${weekday(day.day)} ${dmy(day.day)}` : ''];
-        if (e.daily_confirm) row.push(i === 0 ? (day.conf ? '✅' : day.confPending ? '⏳' : '–') : '');
+        const free = day.st === 'skip';
+        if (e.daily_confirm) row.push(i === 0 ? (free ? '☾' : day.conf ? '✅' : day.confPending ? '⏳' : '–') : '');
         if (s.entries.length) {
           row.push(en ? mdCell(en.detail ?? en.result ?? '') : '');
-          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : '–');
+          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : free ? '*Ausnahmetag*' : '–');
           row.push(en ? STATUS_MD[en.status] + (en.auto ? ', autom. gewürfelt' : '') : '');
         }
         out.push(`| ${row.join(' | ')} |`);

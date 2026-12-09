@@ -38,6 +38,7 @@
       <span><b class="lg s-unrolled">?</b> nicht gewürfelt</span>
       <span><b class="lg s-penalty">!</b> Strafe</span>
       <span><b class="lg s-late">↺</b> nachgeholt</span>
+      <span><b class="lg s-skip">☾</b> Ausnahmetag</span>
       <span id="legend-todo" hidden>Umrandet: wartet auf dich</span>
     </p>
   </section>
@@ -90,7 +91,7 @@
         <label for="desc-input">Beschreibung (optional)</label>
         <button type="button" class="btn small" id="desc-preview-btn" aria-pressed="false">Vorschau</button>
       </div>
-      <textarea id="desc-input" name="description" rows="7" maxlength="10000" aria-describedby="desc-help"
+      <textarea id="desc-input" name="description" rows="16" maxlength="10000" aria-describedby="desc-help"
         placeholder="Worum geht es? Regeln, Ziele, Hinweise …"></textarea>
       <div id="desc-preview" class="desc-preview" hidden></div>
       <p id="desc-help" class="hint">Markdown möglich: **fett**, *kursiv*, # Überschrift, - Liste, [Link](https://…)</p>
@@ -109,13 +110,22 @@
       <label>Von <input type="date" name="start" required></label>
       <label>Bis <input type="date" name="end" required></label>
     </div>
-    <label>Tagesaufgaben per Würfel
-      <select name="tpd">
-        <option value="0">Keine</option>
-        <option value="1">1 Aufgabe pro Tag</option>
-        <option value="2">2 Aufgaben pro Tag</option>
-      </select>
-    </label>
+    <fieldset id="skip-set" class="skip-set">
+      <legend>Ausnahmetage (optional)</legend>
+      <p class="hint">Tage, die zum Event gehören, an denen aber nichts zu tun ist: keine Aufgabe, keine Bestätigung, keine Strafe.
+        Tippe einzelne Tage an oder wähle über „Alle“ jeden Tag eines Wochentags. Schon gewürfelte Tage lassen sich nicht mehr freigeben.</p>
+      <div id="skip-cal" class="skip-cal"></div>
+      <p id="skip-summary" class="hint" aria-live="polite"></p>
+    </fieldset>
+    <div class="stack-sm">
+      <label for="tpd-input">Tagesaufgaben per Würfel</label>
+      <div class="stepper" role="group" aria-label="Aufgaben pro Tag">
+        <button type="button" class="btn icon" data-step="-1" aria-label="Eine Aufgabe weniger">−</button>
+        <input id="tpd-input" name="tpd" type="number" min="0" max="5" step="1" value="0" inputmode="numeric" aria-describedby="tpd-help">
+        <button type="button" class="btn icon" data-step="1" aria-label="Eine Aufgabe mehr">+</button>
+        <span id="tpd-help" class="hint">Aufgaben pro Tag (0 = keine, höchstens 5)</span>
+      </div>
+    </div>
 
     <fieldset id="dice-set" hidden>
       <legend>Würfel und Aufgaben</legend>

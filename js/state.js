@@ -64,11 +64,17 @@ export const taskOpen = (ds) => !!today() && (ds === today() || (ds === yesterda
 // Frist für Tag ds ist vorbei
 export const deadlinePassed = (ds) => !!today() && (ds < yesterday() || (ds === yesterday() && !beforeDeadline()));
 
+// ---------- Ausnahmetage ----------
+// An Ausnahmetagen gibt es keine Aufgabe und keine Bestätigung
+export const isSkipDay = (e, ds) => !!e?.skip_days?.includes(ds);
+export const skipCount = (e) => (e?.skip_days || []).filter((d) => d >= e.start_date && d <= e.end_date).length;
+
 // ---------- Status eines Tages ----------
-// Bestätigung: 'done' | 'open' (heute möglich) | 'waiting' (Zukunft/heute) | 'missed' | 'none' (nicht aktiv)
+// Bestätigung: 'done' | 'open' (heute möglich) | 'waiting' (Zukunft/heute) | 'missed' | 'none' (nicht aktiv) | 'skip'
 export function confirmStatus(e, ds) {
   if (state.eventChecks.has(key(e.id, ds))) return 'done';
   if (!e.daily_confirm) return 'none';
+  if (isSkipDay(e, ds)) return 'skip';
   if (!today()) return 'waiting';
   if (ds === yesterday()) return 'open';
   if (ds >= today()) return 'waiting';
@@ -77,7 +83,7 @@ export function confirmStatus(e, ds) {
 
 // Aufgaben-Slot: { status, roll, check }
 // status: 'done' | 'late' (Strafe nachgeholt) | 'open' | 'penalty' | 'unrolled' | 'missed'
-//         | 'upcoming' (Zukunft, schon gewürfelt) | 'future' (Zukunft, noch nicht gewürfelt)
+//         | 'upcoming' (Zukunft, schon gewürfelt) | 'future' (Zukunft, noch nicht gewürfelt) | 'skip' (Ausnahmetag)
 export function slotStatus(e, ds, slot) {
   const roll = (state.rolls.get(key(e.id, ds)) || []).find((r) => r.slot === slot) || null;
   const check = state.taskChecks.get(slotKey(e.id, ds, slot)) || null;
@@ -89,13 +95,14 @@ export function slotStatus(e, ds, slot) {
     else if (deadlinePassed(ds)) status = 'penalty';
     else if (today() && ds > today()) status = 'upcoming'; // vorab gewürfelt, noch nicht dran
     else status = 'open';
-  } else if (taskOpen(ds)) status = 'unrolled';
+  } else if (isSkipDay(e, ds)) status = 'skip';
+  else if (taskOpen(ds)) status = 'unrolled';
   else if (deadlinePassed(ds)) status = 'missed';
   else status = 'future';
   return { status, roll, check, late };
 }
 
-export const slotCount = (e, ds) => Math.max(e.tasks_per_day, (state.rolls.get(key(e.id, ds)) || []).length);
+export const slotCount = (e, ds) => Math.max(isSkipDay(e, ds) ? 0 : e.tasks_per_day, (state.rolls.get(key(e.id, ds)) || []).length);
 
 export const canConfirm = (ds) => isChecker() && !!today() && ds === yesterday();
 export const canWorkTask = (ds) => isChecker() && taskOpen(ds);

@@ -21,16 +21,25 @@ Daten und Login laufen über Supabase.
 | `js/description.js` | Linke Spalte: Beschreibung des aktuellen Events |
 | `js/markdown.js` | Markdown sicher in HTML umwandeln |
 | `js/event-form.js` | Dialog „Neues Event“ / „Event bearbeiten“ mit Würfelformel und Aufgabenliste |
+| `js/skip-picker.js` | Datumsauswahl für Ausnahmetage (Mehrfachauswahl) |
 | `js/account.js` | Anmelden, Abmelden, Anzeige im Kopfbereich |
 | `js/settings.js` | Logik der Einstellungsseite |
 | `js/export.js` | Einstellungen: Discord-Webhook, abgeschlossene Events posten oder als Markdown exportieren |
 | `js/summary.js` | Bilanz eines Events berechnen, Discord-Embed und Markdown bauen |
 | `sql/discord_export.sql` | Datenbank-Erweiterung für den Discord-Export |
+| `sql/v5_ausnahmetage.sql` | Datenbank-Erweiterung: Ausnahmetage, bis zu 5 Aufgaben pro Tag |
 | `js/dice.js` | Würfelformeln prüfen und Verteilung berechnen |
 | `js/util.js` | Helfer für Datum, Formatierung und Meldungen |
 
 Alle Rechte und Zeitfenster prüft die Datenbank selbst.
 Die Website zeigt nur an, was erlaubt ist.
+
+## Ausnahmetage
+
+Ausnahmetage gehören zum Event, aber an ihnen gibt es keine Aufgabe, keine Bestätigung und damit keine Strafe.
+Fristen anderer Tage ändern sich nicht. Ein Tag kann nur Ausnahmetag werden, solange für ihn weder gewürfelt
+noch bestätigt wurde. Vergangene Ausnahmetage bleiben bestehen.
+Einrichtung: einmal `sql/v5_ausnahmetage.sql` im Supabase SQL-Editor ausführen.
 
 ## Discord-Export einrichten
 
