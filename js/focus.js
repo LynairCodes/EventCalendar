@@ -100,7 +100,7 @@ function openTasks(e) {
     items.push(h('li', { class: 'item' },
       h('span', { class: 'mark', 'aria-hidden': 'true', text: '☾' }),
       h('div', { class: 'body' },
-        h('div', { class: 'text', text: `Heute: ${skipTitle(e)}` }),
+        h('div', { class: 'text', text: `Heute: ${skipTitle(e, t)}` }),
         h('div', { class: 'meta', text: 'Keine Aufgabe und keine Bestätigung für heute.' }),
       ),
     ));

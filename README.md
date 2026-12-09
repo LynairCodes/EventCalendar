@@ -28,7 +28,7 @@ Daten und Login laufen über Supabase.
 | `js/summary.js` | Bilanz eines Events berechnen, Discord-Embed und Markdown bauen |
 | `sql/discord_export.sql` | Datenbank-Erweiterung für den Discord-Export |
 | `sql/v5_ausnahmetage.sql` | Datenbank-Erweiterung: Ausnahmetage, bis zu 5 Aufgaben pro Tag |
-| `sql/v6_ausnahmetage_namen.sql` | Datenbank-Erweiterung: eigene Bezeichnungen für Ausnahmetage |
+| `sql/v7_ausnahmetage_pro_tag.sql` | Datenbank-Erweiterung: eigener Name und Tagesbezeichnung pro Ausnahmetag |
 | `js/dice.js` | Würfelformeln prüfen und Verteilung berechnen |
 | `js/util.js` | Helfer für Datum, Formatierung und Meldungen |
 
@@ -40,8 +40,8 @@ Die Website zeigt nur an, was erlaubt ist.
 Ausnahmetage gehören zum Event, aber an ihnen gibt es keine Aufgabe, keine Bestätigung und damit keine Strafe.
 Fristen anderer Tage ändern sich nicht. Ein Tag kann nur Ausnahmetag werden, solange für ihn weder gewürfelt
 noch bestätigt wurde. Vergangene Ausnahmetage bleiben bestehen.
-Pro Event lassen sich ein Name für die Kalenderzelle, eine Tagesbezeichnung und eine Beschreibung festlegen.
-Einrichtung: einmal `sql/v5_ausnahmetage.sql` und danach `sql/v6_ausnahmetage_namen.sql` im Supabase SQL-Editor ausführen.
+Jeder Ausnahmetag kann einen eigenen Namen für die Kalenderzelle und eine eigene Tagesbezeichnung bekommen.
+Einrichtung: einmal `sql/v5_ausnahmetage.sql` und danach `sql/v7_ausnahmetage_pro_tag.sql` im Supabase SQL-Editor ausführen.
 
 ## Discord-Export einrichten
 

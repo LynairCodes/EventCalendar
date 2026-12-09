@@ -399,7 +399,6 @@ main.settings > * { grid-area: auto; }
 .s-skip { color: var(--muted); }
 .s-skip .ic, .lg.s-skip { border-style: dotted; color: var(--muted); }
 .ev.skip { flex: 0; opacity: 0.8; background: color-mix(in srgb, var(--c) 5%, var(--surface)); }
-.skip-set .hint { margin: 0; }
 .skip-quick { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
 .skip-wd { min-width: 2.4rem; }
 .skip-wd.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -417,3 +416,29 @@ main.settings > * { grid-area: auto; }
 .skip-day:disabled { cursor: not-allowed; }
 .skip-day.blocked { opacity: 0.4; text-decoration: line-through; }
 .skip-day.fixed.on { opacity: 0.6; }
+
+/* ---------- Tabs im Event-Formular ---------- */
+.tabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--line); margin: 0.2rem 0 0.2rem; overflow-x: auto; }
+.tab {
+  border: 0; background: none; padding: 0.55rem 0.8rem; cursor: pointer; color: var(--muted);
+  border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 600; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-badge:empty { display: none; }
+.tab-badge { font-size: 0.72rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); color: var(--accent); border-radius: 999px; padding: 0.05rem 0.45rem; }
+.tab-panel { min-height: 18rem; }
+.hint.warn { color: var(--danger); }
+
+/* Namen der Ausnahmetage */
+.skip-names { display: grid; gap: 0.4rem; }
+.skip-name-head, .skip-name-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.4rem; align-items: center; }
+.skip-name-head { font-size: 0.82rem; color: var(--muted); }
+.skip-name-day { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.skip-name-row input { padding: 0.4rem 0.5rem; }
+@media (max-width: 520px) {
+  .skip-name-head { display: none; }
+  .skip-name-row { grid-template-columns: 1fr 1fr; }
+  .skip-name-day { grid-column: 1 / -1; font-weight: 600; }
+}

@@ -71,7 +71,8 @@ export function computeSummary(e, data, opts = {}) {
     // Ausnahmetag: zählt weder für Aufgaben noch für Bestätigungen, unterbricht keine Serie
     if (skipSet.has(ds) && !rolls.length) {
       s.skipDays++;
-      s.days.push({ day: ds, st: 'skip', conf: null, confPending: false });
+      const n = e.skip_names?.[ds] || {};
+      s.days.push({ day: ds, st: 'skip', conf: null, confPending: false, skipName: n.title || n.label || null });
       continue;
     }
     let dOpen = 0, dLate = 0, dPending = 0;
@@ -127,7 +128,7 @@ export function computeSummary(e, data, opts = {}) {
   }
 
   s.dayCount = s.days.length;
-  s.skipName = e.skip_title || 'Ausnahmetag';
+  s.skipList = s.days.filter((d) => d.st === 'skip');
   s.activeDays = s.days.filter((d) => !['none', 'pending', 'skip'].includes(d.st)).length;
   s.pendingDays = s.days.filter((d) => d.st === 'pending').length;
   s.decided = s.total - s.pending;
@@ -204,11 +205,6 @@ function diceStats(e, results) {
   return d;
 }
 
-// "2 Ausnahmetage" bzw. bei eigenem Namen "2× Adventssonntag"
-function skipText(s, esc = (t) => t) {
-  return s.skipName === 'Ausnahmetag' ? plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage') : `${s.skipDays}× ${esc(s.skipName)}`;
-}
-
 function verdict(s) {
   if (!s.score) return null;
   const r = s.score.ratio;
@@ -253,7 +249,7 @@ function fitLines(lines, total, max = 1000) {
 }
 
 export function buildEmbed(e, s, { siteUrl } = {}) {
-  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}${s.skipDays ? `, davon ${skipText(s, escapeDiscord)}` : ''}`];
+  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
   if (s.score) {
     desc.push('', `${bar(s.score.ratio)}  **${pct(s.score.ratio)}** ${s.score.label}`, `*${verdict(s)}*`);
   }
@@ -263,7 +259,7 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
     if (grid.length < 2600) {
       const legend = ['🟩 alles pünktlich', '🟨 nachgeholt oder unbestätigt', '🟥 offen'];
       if (s.pendingDays) legend.push('🟦 Frist läuft noch');
-      if (s.skipDays) legend.push(`🟪 ${escapeDiscord(s.skipName)}`);
+      if (s.skipDays) legend.push('🟪 Ausnahmetag');
       legend.push('⬜ nichts fällig');
       desc.push('', '**Verlauf**', grid, `*${legend.join(' · ')}*`);
     }
@@ -297,6 +293,12 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
     if (i < rows.length - 1) while (r.length < 3) r.push(f('\u200b', '\u200b'));
     fields.push(...r);
   });
+
+  // Ausnahmetage mit ihren Namen
+  if (s.skipList.length) {
+    const lines = s.skipList.map((d) => `\`${dm(d.day)}\` ${d.skipName ? escapeDiscord(cut(d.skipName, 60)) : '*Ausnahmetag*'}`);
+    block('🟪 Ausnahmetage', fitLines(lines, lines.length));
+  }
 
   // Würfel: eine kompakte Zeile über die volle Breite, darunter häufigste | seltenste
   const d = s.dice;
@@ -356,7 +358,7 @@ const STATUS_MD = { done: '✅ pünktlich', late: '↺ als Strafe nachgeholt', p
 const mdCell = (t) => String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 export function buildMarkdown(e, s) {
-  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}${s.skipDays ? `, davon ${skipText(s)}` : ''}`];
+  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
   if (s.score) out.push(`**${s.pendingDays ? 'Zwischenstand' : 'Ergebnis'}:** ${pct(s.score.ratio)} ${s.score.label}. ${verdict(s)}`);
 
   out.push('', '## Aufgaben', '');
@@ -414,7 +416,7 @@ export function buildMarkdown(e, s) {
         if (e.daily_confirm) row.push(i === 0 ? (free ? '☾' : day.conf ? '✅' : day.confPending ? '⏳' : '–') : '');
         if (s.entries.length) {
           row.push(en ? mdCell(en.detail ?? en.result ?? '') : '');
-          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : free ? `*${mdCell(s.skipName)}*` : '–');
+          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : free ? `*${mdCell(day.skipName || 'Ausnahmetag')}*` : '–');
           row.push(en ? STATUS_MD[en.status] + (en.auto ? ', autom. gewürfelt' : '') : '');
         }
         out.push(`| ${row.join(' | ')} |`);

@@ -6,7 +6,7 @@ import { computeSummary, buildEmbed, buildMarkdown, embedLength } from './summar
 import { renderMarkdown } from './markdown.js';
 import { $, h, color, shiftYmd, fmtDate, fmtStamp, friendlyError, setStatus } from './util.js';
 
-const EVENT_COLS = 'id, title, daily_confirm, daily_label, description, start_date, end_date, tasks_per_day, dice_expr, skip_days, skip_label, skip_title, skip_note, created_by';
+const EVENT_COLS = 'id, title, daily_confirm, daily_label, description, start_date, end_date, tasks_per_day, dice_expr, skip_days, skip_names, created_by';
 const PENDING_STALE_MS = 10 * 60 * 1000;
 export const POST_WINDOW_DAYS = 30; // muss zu post_event_summary in sql/discord_export.sql passen
 

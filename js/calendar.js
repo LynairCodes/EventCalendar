@@ -7,7 +7,6 @@ import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './
 import { openEdit } from './event-form.js';
 import { TASK } from './status.js';
 import { DEADLINE_HOUR } from './config.js';
-import { renderMarkdown } from './markdown.js';
 import { $, h, ymd, shiftYmd, color, fmtDate, fmtLong, fmtStamp, zonedEpoch } from './util.js';
 
 // ---------- Monatsansicht ----------
@@ -55,8 +54,8 @@ function eventBlock(e, ds) {
   // Ausnahmetag: nichts zu tun
   const skip = isSkipDay(e, ds) && !lines.length;
   if (skip) {
-    lines.push(line(TASK.skip.icon, skipLabel(e), 's-skip'));
-    summary.push(`${skipTitle(e)}, nichts zu tun`);
+    lines.push(line(TASK.skip.icon, skipLabel(e, ds), 's-skip'));
+    summary.push(`${skipTitle(e, ds)}, nichts zu tun`);
   }
 
   const cls = ['ev'];
@@ -91,8 +90,7 @@ export function renderDetail() {
       ) : null,
     ),
     isSkipDay(e, day) ? h('section', { class: 'detail-sec' },
-      h('h4', { text: skipTitle(e) }),
-      e.skip_note ? renderMarkdown(e.skip_note) : null,
+      h('h4', { text: skipTitle(e, day) }),
       h('p', { class: 'hint', text: 'An diesem Tag gibt es keine Aufgabe und keine Bestätigung, also auch keine Strafe.' }),
     ) : null,
     (e.daily_confirm && !isSkipDay(e, day)) || state.eventChecks.has(`${e.id}|${day}`) ? confirmSection(e, day) : null,

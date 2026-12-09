@@ -82,7 +82,13 @@
 <dialog id="create-dialog" class="wide" aria-labelledby="create-title">
   <form id="create-form" class="stack" novalidate>
     <h3 id="create-title">Neues Event</h3>
-    <p id="edit-note" class="hint" hidden>Änderungen an Würfel und Aufgaben gelten für künftige Würfe. Bereits gewürfelte Aufgaben bleiben, wie sie sind.</p>
+    <div class="tabs" role="tablist" aria-label="Bereiche des Events">
+      <button type="button" class="tab" role="tab" id="tab-general" aria-controls="panel-general" aria-selected="true">Allgemein</button>
+      <button type="button" class="tab" role="tab" id="tab-skip" aria-controls="panel-skip" aria-selected="false" tabindex="-1">Ausnahmetage <span class="tab-badge" id="badge-skip"></span></button>
+      <button type="button" class="tab" role="tab" id="tab-tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1">Aufgaben &amp; Würfel <span class="tab-badge" id="badge-tasks"></span></button>
+    </div>
+
+    <div class="tab-panel stack" role="tabpanel" id="panel-general" aria-labelledby="tab-general">
     <label>Name des Events
       <input name="evtitle" maxlength="100" required placeholder="z. B. Frühjahrsputz">
     </label>
@@ -110,25 +116,19 @@
       <label>Von <input type="date" name="start" required></label>
       <label>Bis <input type="date" name="end" required></label>
     </div>
-    <fieldset id="skip-set" class="skip-set">
-      <legend>Ausnahmetage (optional)</legend>
+    </div>
+
+    <div class="tab-panel stack" role="tabpanel" id="panel-skip" aria-labelledby="tab-skip" hidden>
       <p class="hint">Tage, die zum Event gehören, an denen aber nichts zu tun ist: keine Aufgabe, keine Bestätigung, keine Strafe.
         Tippe einzelne Tage an oder wähle über „Alle“ jeden Tag eines Wochentags. Schon gewürfelte Tage lassen sich nicht mehr freigeben.</p>
+      <p id="skip-inactive" class="hint warn" hidden>Dieses Event hat weder Tagesaufgaben noch eine tägliche Bestätigung. Ausnahmetage wirken sich erst aus, wenn eins davon aktiv ist.</p>
       <div id="skip-cal" class="skip-cal"></div>
       <p id="skip-summary" class="hint" aria-live="polite"></p>
-      <div class="two">
-        <label>Name im Kalender
-          <input name="skiplabel" maxlength="20" placeholder="frei" autocomplete="off">
-        </label>
-        <label>Tagesbezeichnung
-          <input name="skiptitle" maxlength="60" placeholder="Ausnahmetag" autocomplete="off">
-        </label>
-      </div>
-      <label>Beschreibung der Ausnahmetage (optional, Markdown)
-        <textarea name="skipnote" rows="3" maxlength="1000" placeholder="z. B. Adventssonntag: Kerzen an und genießen."></textarea>
-      </label>
-      <p class="hint">Der Name erscheint kurz in der Kalenderzelle, die Tagesbezeichnung und die Beschreibung beim Öffnen des Tages.</p>
-    </fieldset>
+      <div id="skip-names" class="skip-names"></div>
+    </div>
+
+    <div class="tab-panel stack" role="tabpanel" id="panel-tasks" aria-labelledby="tab-tasks" hidden>
+        <p id="edit-note" class="hint" hidden>Änderungen an Würfel und Aufgaben gelten für künftige Würfe. Bereits gewürfelte Aufgaben bleiben, wie sie sind.</p>
     <div class="stack-sm">
       <label for="tpd-input">Tagesaufgaben per Würfel</label>
       <div class="stepper" role="group" aria-label="Aufgaben pro Tag">
@@ -163,6 +163,7 @@
       <p class="hint">Mit <b>CD</b> bekommt eine Aufgabe einen Cooldown: Wird sie innerhalb dieser Tage erneut gewürfelt, gibt es stattdessen die Alternative. Die Chance-Spalte zeigt die reine Würfelchance.</p>
       <p id="coverage" aria-live="polite"></p>
     </fieldset>
+    </div>
 
     <p id="create-error" class="error" role="alert"></p>
     <div class="row">

@@ -67,8 +67,8 @@ export const deadlinePassed = (ds) => !!today() && (ds < yesterday() || (ds === 
 // ---------- Ausnahmetage ----------
 // An Ausnahmetagen gibt es keine Aufgabe und keine Bestätigung
 export const isSkipDay = (e, ds) => !!e?.skip_days?.includes(ds);
-export const skipLabel = (e) => e?.skip_label || 'frei';
-export const skipTitle = (e) => e?.skip_title || 'Ausnahmetag';
+export const skipLabel = (e, ds) => e?.skip_names?.[ds]?.label || 'frei';
+export const skipTitle = (e, ds) => e?.skip_names?.[ds]?.title || 'Ausnahmetag';
 export const skipCount = (e) => (e?.skip_days || []).filter((d) => d >= e.start_date && d <= e.end_date).length;
 
 // ---------- Status eines Tages ----------

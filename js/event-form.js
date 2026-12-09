@@ -6,8 +6,11 @@ import { Dice } from './dice.js';
 import { renderMarkdown } from './markdown.js';
 import { $, h, ymd, shiftYmd, parseYmd, dayCount, fmtPct, fmtDate, friendlyError, setStatus } from './util.js';
 
+const WD_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
 let cf;
 let skipPicker;
+const skipNames = new Map(); // Tag -> { label, title } (bleibt erhalten, wenn ein Tag kurz abgewählt wird)
 let distOpen = false;
 let editing = null; // Event, das gerade bearbeitet wird (null = neues Event)
 
@@ -71,8 +74,98 @@ function stepTasks(delta) {
   updateDiceUI();
 }
 
+// ---------- Tabs ----------
+const TABS = ['general', 'skip', 'tasks'];
+function selectTab(name, focus = false) {
+  for (const t of TABS) {
+    const on = t === name;
+    const tab = $(`tab-${t}`);
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`panel-${t}`).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+}
+function initTabs() {
+  for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => selectTab(t));
+  // Pfeiltasten wechseln zwischen den Reitern
+  $('tab-general').parentElement.addEventListener('keydown', (ev) => {
+    const i = TABS.findIndex((t) => $(`tab-${t}`) === document.activeElement);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[ev.key];
+    if (next == null) return;
+    ev.preventDefault();
+    selectTab(TABS[(next + TABS.length) % TABS.length], true);
+  });
+}
+function updateBadges() {
+  const n = skipPicker.get().length;
+  $('badge-skip').textContent = n ? String(n) : '';
+  const tpd = tasksPerDay();
+  $('badge-tasks').textContent = tpd ? `${tpd}/Tag` : '';
+}
+
+// Bei einem Fehler in den passenden Reiter springen, damit man ihn sieht
+function tabForError(msg) {
+  if (/Ausnahmetag|Name im Kalender|Tagesbezeichnung/.test(msg)) return 'skip';
+  if (/Aufgabe|Würfel|Formel|Cooldown|Ergebnis|Zahl/.test(msg)) return 'tasks';
+  if (/Titel|Datum|Startdatum|Enddatum|Jahr|Beschreibung|Bestätigung/.test(msg)) return 'general';
+  return null;
+}
+function showFormError(msg) {
+  $('create-error').textContent = msg;
+  const t = tabForError(msg);
+  if (t) selectTab(t);
+}
+
+// ---------- Namen der Ausnahmetage ----------
+function renderSkipNames(days) {
+  const box = $('skip-names');
+  if (!days.length) { box.replaceChildren(); return; }
+  const input = (ds, k, ph, max, label) => {
+    const el = h('input', {
+      maxlength: String(max), placeholder: ph, autocomplete: 'off', 'aria-label': label,
+      value: skipNames.get(ds)?.[k] || '',
+    });
+    el.addEventListener('input', () => {
+      const cur = { ...(skipNames.get(ds) || {}) };
+      cur[k] = el.value;
+      skipNames.set(ds, cur);
+    });
+    return el;
+  };
+  box.replaceChildren(
+    h('div', { class: 'skip-name-head', 'aria-hidden': 'true' },
+      h('span', { text: 'Tag' }), h('span', { text: 'Name im Kalender' }), h('span', { text: 'Tagesbezeichnung' })),
+    ...days.map((ds) => {
+      const when = `${WD_SHORT[parseYmd(ds).getDay()]} ${fmtDate(ds)}`;
+      return h('div', { class: 'skip-name-row' },
+        h('span', { class: 'skip-name-day', text: when }),
+        input(ds, 'label', 'frei', 20, `Name im Kalender für ${when}`),
+        input(ds, 'title', 'Ausnahmetag', 60, `Tagesbezeichnung für ${when}`),
+      );
+    }),
+    h('p', { class: 'hint', text: 'Der Name steht kurz in der Kalenderzelle, die Tagesbezeichnung beim Öffnen des Tages. Leer lassen für „frei“ bzw. „Ausnahmetag“.' }),
+  );
+}
+function onSkipChange(days) {
+  renderSkipNames(days);
+  updateBadges();
+}
+function skipNamesPayload() {
+  const out = {};
+  for (const ds of skipPicker.get()) {
+    const n = skipNames.get(ds);
+    const label = n?.label?.trim() || '';
+    const title = n?.title?.trim() || '';
+    if (label || title) out[ds] = { label, title };
+  }
+  return out;
+}
+
 function setMode(event) {
   editing = event;
+  selectTab('general');
   cf.reset();
   $('create-error').textContent = '';
   distOpen = false;
@@ -105,7 +198,8 @@ function syncDailyConfirm() {
 
 // Ausnahmetage nur anbieten, wenn es überhaupt etwas zu tun gibt
 function syncSkipSet() {
-  $('skip-set').hidden = tasksPerDay() === 0 && !cf.dailyconfirm.checked;
+  $('skip-inactive').hidden = tasksPerDay() > 0 || cf.dailyconfirm.checked;
+  updateBadges();
 }
 const syncSkipRange = () => skipPicker.setRange(cf.start.value, cf.end.value);
 
@@ -116,6 +210,7 @@ function openCreate() {
   cf.end.value = shiftYmd(cf.start.value, 6);
   cf.formula.value = '1d6';
   $('task-rows').replaceChildren(taskRow());
+  skipNames.clear();
   skipPicker.setLocks();
   skipPicker.setRange(cf.start.value, cf.end.value);
   skipPicker.setSelected([]);
@@ -149,11 +244,10 @@ export async function openEdit(e) {
   syncDailyConfirm();
   cf.start.value = e.start_date;
   cf.end.value = e.end_date;
+  skipNames.clear();
+  for (const [ds, n] of Object.entries(e.skip_names || {})) skipNames.set(ds, { label: n.label || '', title: n.title || '' });
   skipPicker.setRange(e.start_date, e.end_date);
   skipPicker.setSelected(skip);
-  cf.skiplabel.value = e.skip_label || '';
-  cf.skiptitle.value = e.skip_title || '';
-  cf.skipnote.value = e.skip_note || '';
   cf.tpd.value = String(e.tasks_per_day);
   cf.formula.value = e.dice_expr || '1d6';
   const rows = tasks.map((t) => taskRow(formatNumbers(t.numbers), t.text, t.cooldown_days, t.alt_text || ''));
@@ -311,30 +405,28 @@ function updateDiceUI() {
 
 async function submit(ev) {
   ev.preventDefault();
-  const errEl = $('create-error');
-  errEl.textContent = '';
+  $('create-error').textContent = '';
   const title = cf.evtitle.value.trim();
   const dailyConfirm = cf.dailyconfirm.checked;
   const description = cf.description.value.trim();
-  if (description.length > 10000) { errEl.textContent = 'Die Beschreibung darf höchstens 10.000 Zeichen haben.'; return; }
+  if (description.length > 10000) { showFormError('Die Beschreibung darf höchstens 10.000 Zeichen haben.'); return; }
   const dailyLabel = cf.dailylabel.value.trim();
   const start = cf.start.value;
   const end = cf.end.value;
   const tpd = tasksPerDay();
-  if (!title) { errEl.textContent = 'Gib einen Titel ein.'; cf.evtitle.focus(); return; }
-  if (!start || !end) { errEl.textContent = 'Wähle Start- und Enddatum.'; return; }
-  if (end < start) { errEl.textContent = 'Das Enddatum liegt vor dem Startdatum.'; return; }
-  if (dayCount(start, end) > 367) { errEl.textContent = 'Ein Event darf höchstens ein Jahr dauern.'; return; }
+  if (!title) { showFormError('Gib einen Titel ein.'); cf.evtitle.focus(); return; }
+  if (!start || !end) { showFormError('Wähle Start- und Enddatum.'); return; }
+  if (end < start) { showFormError('Das Enddatum liegt vor dem Startdatum.'); return; }
+  if (dayCount(start, end) > 367) { showFormError('Ein Event darf höchstens ein Jahr dauern.'); return; }
 
   const payload = {
     p_title: title, p_daily_confirm: dailyConfirm, p_daily_label: dailyLabel || null, p_description: description || null, p_start: start, p_end: end, p_tasks_per_day: tpd,
     p_dice_expr: null, p_dice_ast: null, p_tasks: [], p_skip_days: skipPicker.get(),
-    // Leere Felder als '' schicken: das löscht eine frühere Bezeichnung
-    p_skip_label: cf.skiplabel.value.trim(), p_skip_title: cf.skiptitle.value.trim(), p_skip_note: cf.skipnote.value.trim(),
+    p_skip_names: skipNamesPayload(),
   };
   if (tpd > 0) {
     const r = updateDiceUI();
-    if (!r.ok) { errEl.textContent = r.error; return; }
+    if (!r.ok) { showFormError(r.error); selectTab('tasks'); return; }
     payload.p_dice_expr = cf.formula.value.trim();
     payload.p_dice_ast = r.ast;
     payload.p_tasks = r.tasks;
@@ -355,8 +447,8 @@ async function submit(ev) {
     : await sb.rpc('create_event', payload);
   btn.disabled = false;
   if (error) {
-    errEl.textContent = (editing ? 'Änderungen konnten nicht gespeichert werden: ' : 'Event konnte nicht angelegt werden: ')
-      + friendlyError(error);
+    showFormError((editing ? 'Änderungen konnten nicht gespeichert werden: ' : 'Event konnte nicht angelegt werden: ')
+      + friendlyError(error));
     return;
   }
 
@@ -371,7 +463,8 @@ async function submit(ev) {
 
 export function initEventForm() {
   cf = $('create-form');
-  skipPicker = createSkipPicker($('skip-cal'), $('skip-summary'));
+  skipPicker = createSkipPicker($('skip-cal'), $('skip-summary'), onSkipChange);
+  initTabs();
   cf.start.addEventListener('change', syncSkipRange);
   cf.end.addEventListener('change', syncSkipRange);
   cf.addEventListener('input', (ev) => {

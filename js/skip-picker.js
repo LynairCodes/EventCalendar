@@ -8,7 +8,7 @@ const WD_LONG = ['Montage', 'Dienstage', 'Mittwoche', 'Donnerstage', 'Freitage',
 const dowOf = (ds) => (parseYmd(ds).getDay() + 6) % 7; // 0 = Montag
 const MAX_DAYS = 367;
 
-export function createSkipPicker(root, summaryEl) {
+export function createSkipPicker(root, summaryEl, onChange = () => {}) {
   let start = null;
   let end = null;
   const selected = new Set();
@@ -57,6 +57,7 @@ export function createSkipPicker(root, summaryEl) {
       ? `${list.length === 1 ? '1 Ausnahmetag' : `${list.length} Ausnahmetage`}: `
         + list.map((d) => `${WD[dowOf(d)]} ${fmtShort(d)}`).join(', ')
       : 'Keine Ausnahmetage.';
+    onChange(list);
   }
 
   function render() {
