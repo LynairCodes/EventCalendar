@@ -1,7 +1,7 @@
 // Zusammenfassung eines Langzeitevents: Statistik über alle Tage berechnen,
 // daraus ein Discord-Embed und einen Markdown-Export bauen.
 // Reine Logik ohne DOM, damit sie sich leicht prüfen lässt.
-import { COLORS, TZ } from './config.js';
+import { COLORS, TZ, DEADLINE_HOUR } from './config.js';
 import { Dice } from './dice.js';
 
 // ---------- Datum (ohne util.js, damit das Modul auch ohne Browser läuft) ----------
@@ -28,7 +28,6 @@ const berlin = (ts) => {
 const de = (x, digits = 1) => x.toLocaleString('de-DE', { maximumFractionDigits: digits });
 const pct = (x) => `${Math.round(x * 100)}\u00a0%`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const clock = (min) => `${pad(Math.floor(min / 60) % 24)}:${pad(Math.round(min % 60))} Uhr`;
 const duration = (days) => {
   if (days < 14) return plural(days, 'Tag', 'Tage');
   const w = Math.floor(days / 7), r = days % 7;
@@ -58,13 +57,13 @@ export function computeSummary(e, data, opts = {}) {
   const s = {
     days: [], entries: [], openList: [],
     total: 0, onTime: 0, late: 0, open: 0, pending: 0, auto: 0, alt: 0, preRolled: 0,
-    confirmed: 0, confirmPending: 0, perfect: 0, streak: 0, streakEnd: null,
-    sameDay: 0, nextDay: 0, checkMinutes: [], lateDays: [],
+    confirmed: 0, confirmPending: 0, perfect: 0, streak: 0, streakStart: null, streakEnd: null,
+    sameDay: 0, nextDay: 0, lateDays: [],
   };
   const taskStats = new Map();
   const results = [];
   const wd = Array.from({ length: 7 }, () => ({ decided: 0, onTime: 0 }));
-  let run = 0;
+  let run = 0, runStart = null;
 
   for (let ds = e.start_date; ds <= e.end_date; ds = nextDay(ds)) {
     const rolls = rollsByDay.get(ds) || [];
@@ -85,7 +84,7 @@ export function computeSummary(e, data, opts = {}) {
         const at = done.get(k).checked_at;
         if (at) {
           const b = berlin(at);
-          if (b.date <= ds) { s.sameDay++; s.checkMinutes.push(b.minutes); } else s.nextDay++;
+          if (b.date <= ds) s.sameDay++; else s.nextDay++;
         }
       } else if (status === 'late') {
         s.late++; dLate++; ts.late++;
@@ -113,8 +112,10 @@ export function computeSummary(e, data, opts = {}) {
     s.days.push({ day: ds, st, conf, confPending });
 
     if (st === 'perfect') {
-      s.perfect++; run++;
-      if (run > s.streak) { s.streak = run; s.streakEnd = ds; }
+      s.perfect++;
+      if (!run) runStart = ds;
+      run++;
+      if (run > s.streak) { s.streak = run; s.streakStart = runStart; s.streakEnd = ds; }
     } else if (st !== 'none' && st !== 'pending') run = 0;
   }
 
@@ -126,7 +127,6 @@ export function computeSummary(e, data, opts = {}) {
   s.manual = s.total - s.auto;
   s.topTasks = [...taskStats.values()].sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, 'de')).slice(0, 5);
   s.distinctTasks = taskStats.size;
-  s.avgCheck = s.checkMinutes.length ? s.checkMinutes.reduce((a, b) => a + b, 0) / s.checkMinutes.length : null;
   s.avgLateDays = s.lateDays.length ? s.lateDays.reduce((a, b) => a + b, 0) / s.lateDays.length : null;
   s.maxLateDays = s.lateDays.length ? Math.max(...s.lateDays) : null;
 
@@ -161,9 +161,13 @@ function diceStats(e, results) {
     min: Math.min(...results),
     max: Math.max(...results),
     counts,
-    top: [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).map(([v, c]) => ({ v, c })),
+    top: [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3).map(([v, c]) => ({ v, c })),
     expr: e.dice_expr || null,
   };
+  // Seltenste gewürfelte Zahlen (ohne die, die schon bei den häufigsten stehen)
+  const topSet = new Set(d.top.map((t) => t.v));
+  d.rare = [...counts.entries()].filter(([v]) => !topSet.has(v))
+    .sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, 3).map(([v, c]) => ({ v, c }));
   try {
     if (!e.dice_expr) throw new Error('keine Formel');
     const dist = Dice.distribution(Dice.parse(e.dice_expr));
@@ -171,7 +175,12 @@ function diceStats(e, results) {
     d.lo = dist.lo;
     d.hi = dist.lo + dist.p.length - 1;
     d.mean = dist.p.reduce((acc, p, i) => acc + p * (dist.lo + i), 0);
-    for (const t of d.top) t.expected = prob(t.v) * n;
+    for (const t of [...d.top, ...d.rare]) t.expected = prob(t.v) * n;
+    // Tendenz: Abweichung des Durchschnitts, gemessen an der Spanne der Formel
+    const rel = (d.avg - d.mean) / Math.max(1, d.hi - d.lo);
+    d.trend = Math.abs(rel) < 0.04 ? { icon: '➡️', text: 'genau im Schnitt' }
+      : rel > 0 ? { icon: '↗️', text: rel > 0.12 ? 'deutlich hoch' : 'eher hoch' }
+        : { icon: '↘️', text: rel < -0.12 ? 'deutlich niedrig' : 'eher niedrig' };
     // Größte Abweichung nach oben: die "Glückszahl" dieses Events
     let lucky = null;
     for (const [v, c] of counts) {
@@ -204,7 +213,6 @@ export const escapeDiscord = (t) => String(t ?? '').replace(/[\\*_~`|>#[\]<]/g, 
 const cut = (t, n) => (t.length <= n ? t : t.slice(0, n - 1) + '…');
 const DAY_EMOJI = { perfect: '🟩', partial: '🟨', bad: '🟥', pending: '🟦', none: '⬜' };
 const bar = (r) => { const n = Math.round(r * 10); return '▰'.repeat(n) + '▱'.repeat(10 - n); };
-const plainExcerpt = (md, n) => cut(String(md).replace(/[#>*_`~[\]()!|-]/g, ' ').replace(/\s+/g, ' ').trim(), n);
 
 export const colorInt = (id) => parseInt(COLORS[id % COLORS.length].slice(1), 16);
 
@@ -233,7 +241,6 @@ function fitLines(lines, total, max = 1000) {
 
 export function buildEmbed(e, s, { siteUrl } = {}) {
   const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}`];
-  if (e.description) desc.push(`> ${escapeDiscord(plainExcerpt(e.description, 180))}`);
   if (s.score) {
     desc.push('', `${bar(s.score.ratio)}  **${pct(s.score.ratio)}** ${s.score.label}`, `*${verdict(s)}*`);
   }
@@ -257,39 +264,43 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
     inline('🎲 Gewürfelt', `${plural(s.total, 'Aufgabe', 'Aufgaben')}${s.auto ? `\n*davon ${s.auto}× automatisch*` : ''}`);
     inline('✅ Pünktlich gemeldet', `${s.onTime} von ${s.decided}`);
     inline('↺ Als Strafe nachgeholt', String(s.late));
-    inline('❗ Noch offen', String(s.open));
     if (s.pending) inline('⏳ Frist läuft', String(s.pending));
     if (s.alt) inline('🔁 Cooldown-Alternative', `${s.alt}×`);
     if (s.preRolled) inline('🔮 Vorab gewürfelt', `${s.preRolled}×`);
   }
   if (e.daily_confirm) inline('📅 Tagesbestätigung', `${s.confirmed} von ${s.confDays} Tagen`);
   if (s.activeDays) {
-    inline('🌟 Perfekte Tage', `${s.perfect} von ${s.activeDays}`);
-    inline('🔥 Längste Serie', s.streak ? `${plural(s.streak, 'Tag', 'Tage')}\n*bis ${dm(s.streakEnd)}*` : '–');
+    inline('🌟 Tage ohne Patzer', `${s.perfect} von ${s.activeDays}\n*${e.daily_confirm && s.total ? 'alles pünktlich und bestätigt' : e.daily_confirm ? 'bestätigt' : 'alles pünktlich gemeldet'}*`);
+    inline('🔥 Längste Serie', s.streak
+      ? `${plural(s.streak, 'Tag', 'Tage')} am Stück\n*${s.streak > 1 ? `${dm(s.streakStart)} – ${dm(s.streakEnd)}` : dm(s.streakEnd)}*`
+      : '–');
   }
-  if (s.avgCheck != null || s.nextDay) {
-    const parts = [];
-    if (s.sameDay) parts.push(`${s.sameDay}× am selben Tag`);
-    if (s.nextDay) parts.push(`${s.nextDay}× am Folgetag`);
-    inline('⏰ Gemeldet', parts.join('\n') + (s.avgCheck != null ? `\n*Ø um ${clock(s.avgCheck)}*` : ''));
+  if (s.sameDay || s.nextDay) {
+    inline('⏰ Wann gemeldet', `${s.sameDay}× noch am Tag selbst\n${s.nextDay}× am Folgetag bis ${DEADLINE_HOUR} Uhr`);
   }
   if (s.avgLateDays != null) {
     inline('⌛ Strafen nachgeholt', `Ø nach ${de(s.avgLateDays)} ${s.avgLateDays === 1 ? 'Tag' : 'Tagen'}\n*längstens ${plural(s.maxLateDays, 'Tag', 'Tage')}*`);
   }
-  if (s.bestDay) inline('📈 Wochentage', `Stark: **${s.bestDay.name}** (${pct(s.bestDay.ratio)})\nSchwach: **${s.worstDay.name}** (${pct(s.worstDay.ratio)})`);
+  if (s.bestDay) inline('📆 Wochentage', `Lieblingstag: **${s.bestDay.name}** (${pct(s.bestDay.ratio)})\nSorgenkind: **${s.worstDay.name}** (${pct(s.worstDay.ratio)})`);
 
-  // Würfel
+  // Würfel: eine kompakte Zeile über die volle Breite, darunter häufigste | seltenste
   const d = s.dice;
   if (d) {
     const info = [];
     if (d.expr) info.push(`Formel \`${escapeDiscord(d.expr)}\``);
-    info.push(`Ø **${de(d.avg)}**${d.mean != null ? ` (erwartet ${de(d.mean)})` : ''}`);
-    info.push(`Spanne ${d.min} bis ${d.max}${d.lo != null ? ` · möglich ${d.lo} bis ${d.hi}` : ''}`);
-    block('🎲 Würfel', info.join('\n'));
-    const top = d.top.map((t, i) => `${['🥇', '🥈', '🥉', '4.', '5.'][i]} **${t.v}** · ${t.c}×${t.expected != null ? ` (erwartet ${de(t.expected)}×)` : ''}`);
-    if (d.lucky) top.push(`🍀 Glückszahl: **${d.lucky.v}** fiel ${de(d.lucky.factor)}× so oft wie erwartet`);
-    if (d.never?.length) top.push(`🙈 Nie gefallen: ${d.never.join(', ')}`);
-    block('🔢 Häufigste Zahlen', top.join('\n'));
+    info.push(`Ø gewürfelt **${de(d.avg)}**`);
+    if (d.mean != null) info.push(`Ø laut Formel ${de(d.mean)}`, `${d.trend.icon} ${d.trend.text}`);
+    info.push(`Spanne ${d.min}–${d.max}${d.lo != null ? ` *(möglich ${d.lo}–${d.hi})*` : ''}`);
+    block('🎲 Würfel', info.join(' · '));
+    const numLine = (t, mark) => `${mark} **${t.v}** · ${t.c}×${t.expected != null ? ` *(erw. ${de(t.expected)})*` : ''}`;
+    const top = d.top.map((t, i) => numLine(t, ['🥇', '🥈', '🥉'][i]));
+    if (d.lucky) top.push(`🍀 Glückszahl **${d.lucky.v}** *(${de(d.lucky.factor)}× so oft)*`);
+    inline('🔢 Häufigste Zahlen', top.join('\n'));
+    if (d.rare.length || d.never?.length) {
+      const rare = d.rare.map((t) => numLine(t, '▫️'));
+      if (d.never?.length) rare.push(`🙈 Nie: ${d.never.join(', ')}`);
+      inline('🔍 Seltenste Zahlen', rare.join('\n'));
+    }
   }
 
   if (s.topTasks.length) {
@@ -305,11 +316,12 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
   }
 
   const embed = {
-    title: cut(`🏁 ${e.title}`, 256),
+    title: cut(`🗓️ ${e.title}`, 256),
     description: cut(desc.join('\n'), 4096),
     color: colorInt(e.id),
     fields: fields.slice(0, 25),
-    footer: { text: s.pendingDays ? 'Kalender · Zwischenstand' : 'Kalender · Abschlussbericht' },
+    // Discord hängt den Zeitstempel selbst an: "… • Heute um 12:41 Uhr"
+    footer: { text: `Eventkalender · ${s.pendingDays ? 'Zwischenstand' : 'Abschlussbericht'}` },
     timestamp: new Date().toISOString(),
   };
   if (siteUrl && /^https:\/\//.test(siteUrl)) embed.url = siteUrl;
@@ -339,19 +351,19 @@ export function buildMarkdown(e, s) {
     out.push(`- Als Strafe nachgeholt: ${s.late}${s.avgLateDays != null ? ` (im Schnitt nach ${de(s.avgLateDays)} Tagen, längstens ${plural(s.maxLateDays, 'Tag', 'Tage')})` : ''}`);
     out.push(`- Noch offen: ${s.open}`);
     if (s.pending) out.push(`- Frist läuft noch: ${s.pending}`);
-    if (s.sameDay || s.nextDay) out.push(`- Gemeldet: ${s.sameDay}× am selben Tag, ${s.nextDay}× am Folgetag${s.avgCheck != null ? `, im Schnitt um ${clock(s.avgCheck)}` : ''}`);
+    if (s.sameDay || s.nextDay) out.push(`- Davon gemeldet: ${s.sameDay}× noch am Tag selbst, ${s.nextDay}× am Folgetag bis ${DEADLINE_HOUR} Uhr`);
     if (s.alt) out.push(`- Cooldown-Alternative: ${s.alt}×`);
     if (s.preRolled) out.push(`- Vorab gewürfelt: ${s.preRolled}×`);
   } else out.push('- Keine Tagesaufgaben');
   if (e.daily_confirm) out.push(`- Tagesbestätigung: ${s.confirmed} von ${s.confDays} Tagen${e.daily_label ? ` („${e.daily_label}“)` : ''}`);
-  if (s.activeDays) out.push(`- Perfekte Tage: ${s.perfect} von ${s.activeDays}, längste Serie: ${plural(s.streak, 'Tag', 'Tage')}${s.streakEnd ? ` (bis ${dmy(s.streakEnd)})` : ''}`);
-  if (s.bestDay) out.push(`- Stärkster Wochentag: ${s.bestDay.name} (${pct(s.bestDay.ratio)}), schwächster: ${s.worstDay.name} (${pct(s.worstDay.ratio)})`);
+  if (s.activeDays) out.push(`- Tage ohne Patzer: ${s.perfect} von ${s.activeDays}, längste Serie: ${plural(s.streak, 'Tag', 'Tage')} am Stück${s.streak ? ` (${dmy(s.streakStart)} – ${dmy(s.streakEnd)})` : ''}`);
+  if (s.bestDay) out.push(`- Lieblingstag: ${s.bestDay.name} (${pct(s.bestDay.ratio)}), Sorgenkind: ${s.worstDay.name} (${pct(s.worstDay.ratio)})`);
 
   const d = s.dice;
   if (d) {
     out.push('', '## Würfel', '');
     if (d.expr) out.push(`- Formel: \`${d.expr}\``);
-    out.push(`- Durchschnitt: ${de(d.avg)}${d.mean != null ? ` (erwartet ${de(d.mean)})` : ''}`);
+    out.push(`- Ø gewürfelt: ${de(d.avg)}${d.mean != null ? `, Ø laut Formel: ${de(d.mean)}, Tendenz: ${d.trend.text}` : ''}`);
     out.push(`- Gewürfelte Spanne: ${d.min} bis ${d.max}${d.lo != null ? ` (möglich ${d.lo} bis ${d.hi})` : ''}`);
     if (d.lucky) out.push(`- Glückszahl: ${d.lucky.v} (${d.lucky.c}×, ${de(d.lucky.factor)}× so oft wie erwartet)`);
     if (d.never?.length) out.push(`- Nie gefallen: ${d.never.join(', ')}`);
