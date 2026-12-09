@@ -1,5 +1,5 @@
 // Dialog "Neues Event" / "Event bearbeiten": Zeitraum, Würfelformel, Verteilung und Aufgabenliste
-import { sb, state } from './state.js';
+import { sb, state, today } from './state.js';
 import { load } from './data.js';
 import { Dice } from './dice.js';
 import { renderMarkdown } from './markdown.js';
@@ -92,7 +92,7 @@ function syncDailyConfirm() {
 function openCreate() {
   setMode(null);
   syncDailyConfirm();
-  cf.start.value = state.serverToday ?? ymd(new Date());
+  cf.start.value = today() ?? ymd(new Date());
   cf.end.value = shiftYmd(cf.start.value, 6);
   cf.formula.value = '1d6';
   $('task-rows').replaceChildren(taskRow());

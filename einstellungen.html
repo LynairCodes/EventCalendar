@@ -46,6 +46,36 @@
       <p id="rights-error" class="error" role="alert"></p>
     </section>
 
+    <!-- Discord-Export (nur für die Person mit Abhak-Recht) -->
+    <section id="export-card" class="card" aria-labelledby="export-title" hidden>
+      <h2 id="export-title">Abgeschlossene Events &amp; Discord</h2>
+      <form id="webhook-form" class="stack" novalidate>
+        <p id="webhook-state" class="hint"></p>
+        <label>Discord-Webhook-Adresse
+          <input name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"
+            placeholder="https://discord.com/api/webhooks/…" aria-describedby="webhook-help">
+        </label>
+        <p id="webhook-help" class="hint">In Discord: Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook → „Webhook-URL kopieren“.
+          Die Adresse wird nur in der Datenbank gespeichert und danach nie wieder vollständig angezeigt.</p>
+        <p id="webhook-error" class="error" role="alert"></p>
+        <div class="row" style="justify-content:flex-start">
+          <button type="submit" class="btn primary">Speichern</button>
+          <button type="button" class="btn" id="webhook-test" disabled>Testnachricht senden</button>
+          <button type="button" class="btn danger-link" id="webhook-remove" hidden>Entfernen</button>
+        </div>
+      </form>
+
+      <div class="export-head">
+        <h3>Beendete Events (letzte 30 Tage)</h3>
+        <button type="button" class="btn small primary" id="post-all" hidden></button>
+      </div>
+      <p class="hint">Hier stehen alle Events, deren letzter Tag höchstens 30 Tage zurückliegt. Jedes lässt sich so oft
+        in Discord posten, wie du möchtest. Läuft für die letzten Tage noch die Frist, wird die Zusammenfassung als
+        Zwischenstand gekennzeichnet. Außerdem kannst du sie als Markdown kopieren oder herunterladen.</p>
+      <p id="export-error" class="error" role="alert"></p>
+      <ul id="export-list" class="export-list" aria-live="polite"></ul>
+    </section>
+
     <!-- Passwort -->
     <section class="card" aria-labelledby="password-title">
       <h2 id="password-title">Passwort ändern</h2>

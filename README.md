@@ -8,7 +8,7 @@ Daten und Login laufen über Supabase.
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Seitengerüst und Dialoge |
-| `einstellungen.html` | Einstellungsseite: Anzeigename, Rechte, Passwort |
+| `einstellungen.html` | Einstellungsseite: Anzeigename, Rechte, Discord-Export, Passwort |
 | `css/style.css` | Gestaltung (hell und dunkel) |
 | `js/config.js` | Supabase-Adresse, öffentlicher Key, Login-Domain |
 | `js/main.js` | Startpunkt, verbindet alle Teile |
@@ -23,11 +23,26 @@ Daten und Login laufen über Supabase.
 | `js/event-form.js` | Dialog „Neues Event“ / „Event bearbeiten“ mit Würfelformel und Aufgabenliste |
 | `js/account.js` | Anmelden, Abmelden, Anzeige im Kopfbereich |
 | `js/settings.js` | Logik der Einstellungsseite |
+| `js/export.js` | Einstellungen: Discord-Webhook, abgeschlossene Events posten oder als Markdown exportieren |
+| `js/summary.js` | Bilanz eines Events berechnen, Discord-Embed und Markdown bauen |
+| `sql/discord_export.sql` | Datenbank-Erweiterung für den Discord-Export |
 | `js/dice.js` | Würfelformeln prüfen und Verteilung berechnen |
 | `js/util.js` | Helfer für Datum, Formatierung und Meldungen |
 
 Alle Rechte und Zeitfenster prüft die Datenbank selbst.
 Die Website zeigt nur an, was erlaubt ist.
+
+## Discord-Export einrichten
+
+1. In Supabase einmal den Inhalt von `sql/discord_export.sql` im SQL-Editor ausführen.
+   Das schaltet die Erweiterung `pg_net` ein und legt zwei Tabellen und ein paar Funktionen an.
+2. Als Sophia (Account mit Abhak-Recht) unter *Einstellungen → Abgeschlossene Events & Discord*
+   die Webhook-Adresse aus Discord eintragen und eine Testnachricht senden.
+3. Danach lassen sich beendete Events der letzten 30 Tage beliebig oft posten, einzeln oder alle ungeposteten auf einmal.
+
+Gesendet wird von der Datenbank aus, nicht aus dem Browser. So bleibt die Webhook-Adresse geheim
+(sie wird nie wieder vollständig ausgeliefert), und Discord blockiert nichts wegen CORS.
+Läuft für die letzten Tage eines Events noch die Frist, wird die Zusammenfassung als Zwischenstand gekennzeichnet.
 
 ## Lokal testen
 

@@ -1,7 +1,8 @@
-// Einstellungsseite: Anzeigename, Würfel-Freigabe, Passwort
+// Einstellungsseite: Anzeigename, Würfel-Freigabe, Discord-Export, Passwort
 import { sb, state } from './state.js';
 import { MIN_PASSWORD_LENGTH } from './config.js';
 import { $, h, setStatus, fmtStamp } from './util.js';
+import { initExport } from './export.js';
 
 let member = null;
 
@@ -174,6 +175,7 @@ async function init() {
   $('password-form').user.value = state.session.user.email;
   $('settings-body').hidden = false;
   renderRights();
+  initExport(member).catch((err) => { $('export-error').textContent = err.message; });
 
   $('name-form').addEventListener('submit', saveName);
   $('password-form').addEventListener('submit', changePassword);

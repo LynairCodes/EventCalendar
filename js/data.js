@@ -35,8 +35,9 @@ export async function load() {
     sb.from('open_penalties').select('event_id, event_title, day, slot, task_text, detail, auto_rolled, penalty_since').order('day').order('slot'),
     sb.from('app_settings').select('creator_can_roll').eq('id', 1).maybeSingle(),
   ]);
-  if (!setRes.error && setRes.data) state.settings = setRes.data;
   if (token !== loadToken) return;
+  if (setRes.error) console.warn('app_settings:', setRes.error.message);
+  else if (setRes.data) state.settings = setRes.data;
   const err1 = eventsRes.error || focusRes.error || penRes.error;
   if (err1) { setStatus('Daten konnten nicht geladen werden: ' + err1.message, true); return; }
 
