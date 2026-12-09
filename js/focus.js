@@ -1,7 +1,7 @@
 // Seitenleiste: aktuelles bzw. nächstes Event, offene Aufgaben und offene Strafen
 import {
   state, today, yesterday, serverNow, isChecker, isOwnEvent, taskOpen,
-  confirmStatus, slotStatus, slotCount, canConfirm, canWorkTask, isSkipDay, skipCount,
+  confirmStatus, slotStatus, slotCount, canConfirm, canWorkTask, isSkipDay, skipCount, skipTitle,
 } from './state.js';
 import { load } from './data.js';
 import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './actions.js';
@@ -100,7 +100,7 @@ function openTasks(e) {
     items.push(h('li', { class: 'item' },
       h('span', { class: 'mark', 'aria-hidden': 'true', text: '☾' }),
       h('div', { class: 'body' },
-        h('div', { class: 'text', text: 'Heute ist ein Ausnahmetag' }),
+        h('div', { class: 'text', text: `Heute: ${skipTitle(e)}` }),
         h('div', { class: 'meta', text: 'Keine Aufgabe und keine Bestätigung für heute.' }),
       ),
     ));

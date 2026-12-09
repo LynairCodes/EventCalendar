@@ -127,6 +127,7 @@ export function computeSummary(e, data, opts = {}) {
   }
 
   s.dayCount = s.days.length;
+  s.skipName = e.skip_title || 'Ausnahmetag';
   s.activeDays = s.days.filter((d) => !['none', 'pending', 'skip'].includes(d.st)).length;
   s.pendingDays = s.days.filter((d) => d.st === 'pending').length;
   s.decided = s.total - s.pending;
@@ -203,6 +204,11 @@ function diceStats(e, results) {
   return d;
 }
 
+// "2 Ausnahmetage" bzw. bei eigenem Namen "2× Adventssonntag"
+function skipText(s, esc = (t) => t) {
+  return s.skipName === 'Ausnahmetag' ? plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage') : `${s.skipDays}× ${esc(s.skipName)}`;
+}
+
 function verdict(s) {
   if (!s.score) return null;
   const r = s.score.ratio;
@@ -247,7 +253,7 @@ function fitLines(lines, total, max = 1000) {
 }
 
 export function buildEmbed(e, s, { siteUrl } = {}) {
-  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
+  const desc = [`**${dmy(e.start_date)} – ${dmy(e.end_date)}** · ${duration(s.dayCount)}${s.skipDays ? `, davon ${skipText(s, escapeDiscord)}` : ''}`];
   if (s.score) {
     desc.push('', `${bar(s.score.ratio)}  **${pct(s.score.ratio)}** ${s.score.label}`, `*${verdict(s)}*`);
   }
@@ -257,7 +263,7 @@ export function buildEmbed(e, s, { siteUrl } = {}) {
     if (grid.length < 2600) {
       const legend = ['🟩 alles pünktlich', '🟨 nachgeholt oder unbestätigt', '🟥 offen'];
       if (s.pendingDays) legend.push('🟦 Frist läuft noch');
-      if (s.skipDays) legend.push('🟪 Ausnahmetag');
+      if (s.skipDays) legend.push(`🟪 ${escapeDiscord(s.skipName)}`);
       legend.push('⬜ nichts fällig');
       desc.push('', '**Verlauf**', grid, `*${legend.join(' · ')}*`);
     }
@@ -350,7 +356,7 @@ const STATUS_MD = { done: '✅ pünktlich', late: '↺ als Strafe nachgeholt', p
 const mdCell = (t) => String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 export function buildMarkdown(e, s) {
-  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}${s.skipDays ? `, davon ${plural(s.skipDays, 'Ausnahmetag', 'Ausnahmetage')}` : ''}`];
+  const out = [`# ${e.title}`, '', `**Zeitraum:** ${dmy(e.start_date)} – ${dmy(e.end_date)}, ${duration(s.dayCount)}${s.skipDays ? `, davon ${skipText(s)}` : ''}`];
   if (s.score) out.push(`**${s.pendingDays ? 'Zwischenstand' : 'Ergebnis'}:** ${pct(s.score.ratio)} ${s.score.label}. ${verdict(s)}`);
 
   out.push('', '## Aufgaben', '');
@@ -408,7 +414,7 @@ export function buildMarkdown(e, s) {
         if (e.daily_confirm) row.push(i === 0 ? (free ? '☾' : day.conf ? '✅' : day.confPending ? '⏳' : '–') : '');
         if (s.entries.length) {
           row.push(en ? mdCell(en.detail ?? en.result ?? '') : '');
-          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : free ? '*Ausnahmetag*' : '–');
+          row.push(en ? mdCell(en.text) + (en.alt ? ` *(Alternative für „${mdCell(en.base)}“)*` : '') : free ? `*${mdCell(s.skipName)}*` : '–');
           row.push(en ? STATUS_MD[en.status] + (en.auto ? ', autom. gewürfelt' : '') : '');
         }
         out.push(`| ${row.join(' | ')} |`);

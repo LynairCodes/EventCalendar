@@ -151,6 +151,9 @@ export async function openEdit(e) {
   cf.end.value = e.end_date;
   skipPicker.setRange(e.start_date, e.end_date);
   skipPicker.setSelected(skip);
+  cf.skiplabel.value = e.skip_label || '';
+  cf.skiptitle.value = e.skip_title || '';
+  cf.skipnote.value = e.skip_note || '';
   cf.tpd.value = String(e.tasks_per_day);
   cf.formula.value = e.dice_expr || '1d6';
   const rows = tasks.map((t) => taskRow(formatNumbers(t.numbers), t.text, t.cooldown_days, t.alt_text || ''));
@@ -326,6 +329,8 @@ async function submit(ev) {
   const payload = {
     p_title: title, p_daily_confirm: dailyConfirm, p_daily_label: dailyLabel || null, p_description: description || null, p_start: start, p_end: end, p_tasks_per_day: tpd,
     p_dice_expr: null, p_dice_ast: null, p_tasks: [], p_skip_days: skipPicker.get(),
+    // Leere Felder als '' schicken: das löscht eine frühere Bezeichnung
+    p_skip_label: cf.skiplabel.value.trim(), p_skip_title: cf.skiptitle.value.trim(), p_skip_note: cf.skipnote.value.trim(),
   };
   if (tpd > 0) {
     const r = updateDiceUI();

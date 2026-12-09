@@ -309,11 +309,11 @@ legend { padding: 0 0.3rem; font-weight: 600; }
 textarea {
   font: inherit; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.6rem;
-  resize: vertical; min-height: 20rem; width: 100%;
+  resize: vertical; min-height: 5rem; width: 100%;
 }
 .label-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .label-row label { font-size: 0.9rem; color: var(--muted); }
-.desc-preview { border: 1px dashed var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; min-height: 20rem; max-height: 60vh; overflow: auto; }
+.desc-preview { border: 1px dashed var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; min-height: 32rem; max-height: 70vh; overflow: auto; }
 /* Zähler für Aufgaben pro Tag */
 .stepper { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .stepper input { width: 4rem; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }

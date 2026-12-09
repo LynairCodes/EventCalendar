@@ -1,12 +1,13 @@
 // Monatsansicht und Tagesansicht
 import {
   state, gridDays, today, isChecker, isOwnEvent, findEvent,
-  slotStatus, slotCount, canConfirm, canWorkTask, pendingFor, deadlinePassed, berlinDate, isSkipDay,
+  slotStatus, slotCount, canConfirm, canWorkTask, pendingFor, deadlinePassed, berlinDate, isSkipDay, skipLabel, skipTitle,
 } from './state.js';
 import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './actions.js';
 import { openEdit } from './event-form.js';
 import { TASK } from './status.js';
 import { DEADLINE_HOUR } from './config.js';
+import { renderMarkdown } from './markdown.js';
 import { $, h, ymd, shiftYmd, color, fmtDate, fmtLong, fmtStamp, zonedEpoch } from './util.js';
 
 // ---------- Monatsansicht ----------
@@ -54,8 +55,8 @@ function eventBlock(e, ds) {
   // Ausnahmetag: nichts zu tun
   const skip = isSkipDay(e, ds) && !lines.length;
   if (skip) {
-    lines.push(line(TASK.skip.icon, 'frei', 's-skip'));
-    summary.push('Ausnahmetag, nichts zu tun');
+    lines.push(line(TASK.skip.icon, skipLabel(e), 's-skip'));
+    summary.push(`${skipTitle(e)}, nichts zu tun`);
   }
 
   const cls = ['ev'];
@@ -79,7 +80,8 @@ export function renderDetail() {
   const e = findEvent(eventId);
   if (!e) { $('detail-dialog').close(); return; }
 
-  $('detail-body').replaceChildren(
+  // replaceChildren würde null als Text "null" einfügen, darum leere Teile herausfiltern
+  $('detail-body').replaceChildren(...[
     h('div', { class: 'detail-head', vars: { '--c': color(e.id) } },
       h('h3', { id: 'detail-title', text: e.title }),
       h('p', { text: fmtLong(day) }),
@@ -89,12 +91,13 @@ export function renderDetail() {
       ) : null,
     ),
     isSkipDay(e, day) ? h('section', { class: 'detail-sec' },
-      h('h4', { text: 'Ausnahmetag' }),
-      h('p', { class: 'hint', text: 'Dieser Tag gehört zum Event, aber es gibt keine Aufgabe und keine Bestätigung. Es kann also auch keine Strafe entstehen.' }),
+      h('h4', { text: skipTitle(e) }),
+      e.skip_note ? renderMarkdown(e.skip_note) : null,
+      h('p', { class: 'hint', text: 'An diesem Tag gibt es keine Aufgabe und keine Bestätigung, also auch keine Strafe.' }),
     ) : null,
     (e.daily_confirm && !isSkipDay(e, day)) || state.eventChecks.has(`${e.id}|${day}`) ? confirmSection(e, day) : null,
     slotCount(e, day) > 0 ? taskSection(e, day) : null,
-  );
+  ].filter(Boolean));
 }
 
 function confirmSection(e, day) {

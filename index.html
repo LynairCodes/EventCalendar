@@ -91,7 +91,7 @@
         <label for="desc-input">Beschreibung (optional)</label>
         <button type="button" class="btn small" id="desc-preview-btn" aria-pressed="false">Vorschau</button>
       </div>
-      <textarea id="desc-input" name="description" rows="16" maxlength="10000" aria-describedby="desc-help"
+      <textarea id="desc-input" name="description" rows="21" maxlength="10000" aria-describedby="desc-help"
         placeholder="Worum geht es? Regeln, Ziele, Hinweise …"></textarea>
       <div id="desc-preview" class="desc-preview" hidden></div>
       <p id="desc-help" class="hint">Markdown möglich: **fett**, *kursiv*, # Überschrift, - Liste, [Link](https://…)</p>
@@ -116,6 +116,18 @@
         Tippe einzelne Tage an oder wähle über „Alle“ jeden Tag eines Wochentags. Schon gewürfelte Tage lassen sich nicht mehr freigeben.</p>
       <div id="skip-cal" class="skip-cal"></div>
       <p id="skip-summary" class="hint" aria-live="polite"></p>
+      <div class="two">
+        <label>Name im Kalender
+          <input name="skiplabel" maxlength="20" placeholder="frei" autocomplete="off">
+        </label>
+        <label>Tagesbezeichnung
+          <input name="skiptitle" maxlength="60" placeholder="Ausnahmetag" autocomplete="off">
+        </label>
+      </div>
+      <label>Beschreibung der Ausnahmetage (optional, Markdown)
+        <textarea name="skipnote" rows="3" maxlength="1000" placeholder="z. B. Adventssonntag: Kerzen an und genießen."></textarea>
+      </label>
+      <p class="hint">Der Name erscheint kurz in der Kalenderzelle, die Tagesbezeichnung und die Beschreibung beim Öffnen des Tages.</p>
     </fieldset>
     <div class="stack-sm">
       <label for="tpd-input">Tagesaufgaben per Würfel</label>

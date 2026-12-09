@@ -6,7 +6,7 @@ let renderer = () => {};
 export const setRenderer = (fn) => { renderer = fn; };
 export const render = () => renderer();
 
-const EVENT_COLS = 'id, title, daily_confirm, daily_label, description, start_date, end_date, tasks_per_day, dice_expr, skip_days, created_by';
+const EVENT_COLS = 'id, title, daily_confirm, daily_label, description, start_date, end_date, tasks_per_day, dice_expr, skip_days, skip_label, skip_title, skip_note, created_by';
 let loadToken = 0;
 
 export async function load() {
