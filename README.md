@@ -29,11 +29,18 @@ Daten und Login laufen über Supabase.
 | `sql/discord_export.sql` | Datenbank-Erweiterung für den Discord-Export |
 | `sql/v5_ausnahmetage.sql` | Datenbank-Erweiterung: Ausnahmetage, bis zu 5 Aufgaben pro Tag |
 | `sql/v7_ausnahmetage_pro_tag.sql` | Datenbank-Erweiterung: eigener Name und Tagesbezeichnung pro Ausnahmetag |
+| `sql/v8_nur_angemeldet.sql` | Datenbank: Events und zugehörige Daten nur für angemeldete Mitglieder lesbar |
 | `js/dice.js` | Würfelformeln prüfen und Verteilung berechnen |
 | `js/util.js` | Helfer für Datum, Formatierung und Meldungen |
 
 Alle Rechte und Zeitfenster prüft die Datenbank selbst.
 Die Website zeigt nur an, was erlaubt ist.
+
+## Zugriff
+
+Ohne Anmeldung zeigt die Seite nur den leeren Kalender. Event-Daten werden dann weder abgefragt noch angezeigt.
+Abgesichert ist das in der Datenbank (`sql/v8_nur_angemeldet.sql`): Nur Accounts aus der Tabelle `members`
+dürfen Events, Aufgaben, Würfe, Haken, Bestätigungen und offene Strafen lesen.
 
 ## Ausnahmetage
 

@@ -1,7 +1,7 @@
 // Anmelden, Abmelden und Rechte des angemeldeten Accounts.
 // Passwort und Anzeigename werden auf der Einstellungsseite geändert.
 import { sb, state } from './state.js';
-import { render, load } from './data.js';
+import { load } from './data.js';
 import { LOGIN_DOMAIN } from './config.js';
 import { $, h, setStatus } from './util.js';
 
@@ -63,8 +63,9 @@ async function login(ev) {
   setStatus('Angemeldet.');
 }
 
+// Rechte holen und danach die Daten passend dazu (neu) laden
 async function refreshMember() {
-  if (!state.session) { state.member = null; render(); return; }
+  if (!state.session) { state.member = null; load(); return; }
   const { data, error } = await sb
     .from('members')
     .select('username, display_name, can_create_events, can_check')
@@ -72,7 +73,7 @@ async function refreshMember() {
     .maybeSingle();
   if (error) setStatus('Rechte konnten nicht geladen werden: ' + error.message, true);
   state.member = data ?? null;
-  render();
+  load();
 }
 
 export function initAccount() {
@@ -80,10 +81,8 @@ export function initAccount() {
   sb.auth.onAuthStateChange((event, session) => {
     state.session = session;
     // Supabase-Aufrufe nicht direkt im Callback
-    setTimeout(() => {
-      refreshMember();
-      // Nach An-/Abmelden Daten neu laden, damit Rechte und Ansicht zusammenpassen
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') load();
-    }, 0);
+    // Beim Abmelden sofort alles ausblenden, nicht erst nach der nächsten Abfrage
+    if (event === 'SIGNED_OUT') state.member = null;
+    setTimeout(refreshMember, 0);
   });
 }

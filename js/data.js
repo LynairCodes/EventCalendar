@@ -1,5 +1,5 @@
 // Lädt Serverzeit, Events, Bestätigungen, Würfe, Haken und Strafen.
-import { sb, state, gridDays, slotKey } from './state.js';
+import { sb, state, gridDays, slotKey, isMember } from './state.js';
 import { ymd, key, setStatus } from './util.js';
 
 let renderer = () => {};
@@ -9,15 +9,33 @@ export const render = () => renderer();
 const EVENT_COLS = 'id, title, daily_confirm, daily_label, description, start_date, end_date, tasks_per_day, dice_expr, skip_days, skip_names, created_by';
 let loadToken = 0;
 
+// Alles, was zu Events gehört, aus der Ansicht entfernen
+function clearEventData() {
+  Object.assign(state, {
+    events: [], focusEvent: null, eventChecks: new Map(), rolls: new Map(),
+    taskChecks: new Map(), penaltyChecks: new Map(), penalties: [],
+  });
+  for (const id of ['detail-dialog', 'create-dialog']) {
+    const d = document.getElementById(id);
+    if (d?.open) d.close();
+  }
+}
+
 export async function load() {
   const token = ++loadToken;
+  // Ohne Anmeldung als Mitglied werden keine Event-Daten abgefragt oder gezeigt
+  const member = isMember();
+  if (!member) { clearEventData(); render(); }
   const days = gridDays();
   const from = ymd(days[0]);
   const to = ymd(days[days.length - 1]);
 
   // 1) Serverzeit holen und verpasste Würfe vom Server nachwürfeln lassen
   const t0 = Date.now();
-  const [clockRes, settleRes] = await Promise.all([sb.rpc('app_clock'), sb.rpc('settle_missed_rolls')]);
+  const [clockRes, settleRes] = await Promise.all([
+    sb.rpc('app_clock'),
+    member ? sb.rpc('settle_missed_rolls') : Promise.resolve({ error: null }),
+  ]);
   const t1 = Date.now();
   if (token !== loadToken) return;
   if (clockRes.error) {
@@ -26,6 +44,7 @@ export async function load() {
     state.clockOffset = Number(clockRes.data.now_ms) - (t0 + t1) / 2;
   }
   if (settleRes.error) console.warn('settle_missed_rolls:', settleRes.error.message);
+  if (!member) { render(); return; }
   const serverDay = clockRes.data?.today ?? ymd(new Date());
 
   // 2) Events der Ansicht und aktuelles/nächstes Event

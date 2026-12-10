@@ -1,6 +1,6 @@
 // Seitenleiste: aktuelles bzw. nächstes Event, offene Aufgaben und offene Strafen
 import {
-  state, today, yesterday, serverNow, isChecker, isOwnEvent, taskOpen,
+  state, today, yesterday, serverNow, isChecker, isOwnEvent, taskOpen, isMember,
   confirmStatus, slotStatus, slotCount, canConfirm, canWorkTask, isSkipDay, skipCount, skipTitle,
 } from './state.js';
 import { load } from './data.js';
@@ -18,6 +18,15 @@ export function renderFocus() {
   const t = today();
   const parts = [];
   countdownTarget = null;
+
+  // Ohne Anmeldung: nur ein Hinweis, keine Aussage über Events
+  if (!isMember()) {
+    box.replaceChildren(h('section', { class: 'focus-card empty-card' },
+      h('p', { class: 'eyebrow', text: 'Kalender' }),
+      h('p', { class: 'empty', text: state.session ? 'Dieser Account hat keinen Zugriff auf den Kalender.' : 'Melde dich an, um den Kalender zu sehen.' }),
+    ));
+    return;
+  }
 
   if (!e) {
     parts.push(h('section', { class: 'focus-card empty-card' },

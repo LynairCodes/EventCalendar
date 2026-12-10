@@ -35,6 +35,8 @@ export const allEvents = () => {
 export const findEvent = (id) => allEvents().find((e) => e.id === id);
 
 // ---------- Rollen ----------
+// Mitglied = angemeldet und in der Tabelle members (Petra oder Sophia)
+export const isMember = () => !!state.session && !!state.member;
 export const isChecker = () => !!state.member?.can_check;
 export const isCreator = () => !!state.member?.can_create_events;
 export const isOwnEvent = (e) => isCreator() && state.session?.user.id === e.created_by;
