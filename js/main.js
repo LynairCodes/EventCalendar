@@ -5,6 +5,7 @@ import { renderGrid, renderDetail, initCalendar } from './calendar.js';
 import { renderFocus, tickCountdown } from './focus.js';
 import { renderDescription } from './description.js';
 import { initEventForm } from './event-form.js';
+import { initDiceCheck } from './dice-check-ui.js';
 import { renderAccount, initAccount } from './account.js';
 import { $, fmtLong, parseYmd } from './util.js';
 
@@ -42,6 +43,7 @@ $('go-today').addEventListener('click', () => {
 
 initCalendar();
 initEventForm();
+initDiceCheck();
 initAccount();
 
 load();

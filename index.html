@@ -72,6 +72,22 @@
 </dialog>
 
 <!-- Tagesdetails -->
+<dialog id="dicecheck-dialog" class="wide" aria-labelledby="dicecheck-title">
+  <h3 id="dicecheck-title">Würfel prüfen</h3>
+  <p id="dicecheck-intro" class="hint"></p>
+  <div class="dc-controls">
+    <fieldset class="dc-seg">
+      <legend>Anzahl Probewürfe</legend>
+      <label><input type="radio" name="dcn" value="1000"> 1.000</label>
+      <label><input type="radio" name="dcn" value="10000" checked> 10.000</label>
+    </fieldset>
+    <button type="button" id="dicecheck-run" class="btn primary">Probewürfe starten</button>
+  </div>
+  <p id="dicecheck-error" class="error" role="alert"></p>
+  <div id="dicecheck-result" class="dc-result" aria-live="polite"></div>
+  <div class="row"><button type="button" class="btn" data-close>Schließen</button></div>
+</dialog>
+
 <dialog id="detail-dialog" class="wide" aria-labelledby="detail-title">
   <div id="detail-body"></div>
   <p id="detail-error" class="error" role="alert"></p>

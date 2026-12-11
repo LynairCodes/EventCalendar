@@ -7,6 +7,7 @@ import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './
 import { openEdit } from './event-form.js';
 import { TASK } from './status.js';
 import { DEADLINE_HOUR } from './config.js';
+import { openDiceCheck } from './dice-check-ui.js';
 import { $, h, ymd, shiftYmd, color, fmtDate, fmtLong, fmtStamp, zonedEpoch } from './util.js';
 
 // ---------- Monatsansicht ----------
@@ -84,9 +85,11 @@ export function renderDetail() {
     h('div', { class: 'detail-head', vars: { '--c': color(e.id) } },
       h('h3', { id: 'detail-title', text: e.title }),
       h('p', { text: fmtLong(day) }),
-      isOwnEvent(e) ? h('div', { class: 'item-actions' },
-        h('button', { class: 'btn link', text: 'Event bearbeiten', onclick: () => { $('detail-dialog').close(); openEdit(e); } }),
-        h('button', { class: 'btn danger-link', text: 'Event löschen', onclick: () => deleteEvent(e) }),
+      isOwnEvent(e) || (e.tasks_per_day > 0 && e.dice_expr) ? h('div', { class: 'item-actions' },
+        e.tasks_per_day > 0 && e.dice_expr
+          ? h('button', { class: 'btn link', text: 'Würfel prüfen', onclick: () => { $('detail-dialog').close(); openDiceCheck(e); } }) : null,
+        isOwnEvent(e) ? h('button', { class: 'btn link', text: 'Event bearbeiten', onclick: () => { $('detail-dialog').close(); openEdit(e); } }) : null,
+        isOwnEvent(e) ? h('button', { class: 'btn danger-link', text: 'Event löschen', onclick: () => deleteEvent(e) }) : null,
       ) : null,
     ),
     isSkipDay(e, day) ? h('section', { class: 'detail-sec' },
