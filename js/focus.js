@@ -6,7 +6,6 @@ import {
 import { load } from './data.js';
 import { confirmDay, toggleTask, rollDay, resolvePenalty, deleteEvent } from './actions.js';
 import { openEdit } from './event-form.js';
-import { openDiceCheck } from './dice-check-ui.js';
 import { DEADLINE_HOUR } from './config.js';
 import { $, h, shiftYmd, dayCount, color, fmtDate, fmtStamp, zonedEpoch, fmtCountdown } from './util.js';
 
@@ -76,12 +75,10 @@ function eventCard(e, current) {
     );
   }
 
-  const canTest = e.tasks_per_day > 0 && !!e.dice_expr;
-  if (isOwnEvent(e) || canTest) {
+  if (isOwnEvent(e)) {
     card.append(h('div', { class: 'item-actions' },
-      canTest ? h('button', { class: 'btn link', text: 'Würfel prüfen', onclick: () => openDiceCheck(e) }) : null,
-      isOwnEvent(e) ? h('button', { class: 'btn link', text: 'Bearbeiten', onclick: () => openEdit(e) }) : null,
-      isOwnEvent(e) ? h('button', { class: 'btn danger-link', text: 'Löschen', 'aria-label': `${e.title} löschen`, onclick: () => deleteEvent(e) }) : null,
+      h('button', { class: 'btn link', text: 'Bearbeiten', onclick: () => openEdit(e) }),
+      h('button', { class: 'btn danger-link', text: 'Löschen', 'aria-label': `${e.title} löschen`, onclick: () => deleteEvent(e) }),
     ));
   }
   return card;

@@ -506,3 +506,5 @@ main.settings > * { grid-area: auto; }
 .dc-tests { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.3rem; }
 .dc-tests li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; align-items: center; }
 @media (max-width: 520px) { .dc-kv { grid-template-columns: 1fr; } .dc-kv dt { margin-top: 0.3rem; } }
+.dicecheck-box { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.55rem 0.7rem; border: 1px dashed var(--line); border-radius: 8px; }
+.dicecheck-box .hint { margin: 0; flex: 1 1 16rem; }

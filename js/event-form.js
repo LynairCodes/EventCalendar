@@ -1,6 +1,7 @@
 // Dialog "Neues Event" / "Event bearbeiten": Zeitraum, Würfelformel, Verteilung und Aufgabenliste
 import { sb, state, today, deadlinePassed } from './state.js';
 import { createSkipPicker } from './skip-picker.js';
+import { openDiceCheck } from './dice-check-ui.js';
 import { load } from './data.js';
 import { Dice } from './dice.js';
 import { renderMarkdown } from './markdown.js';
@@ -294,9 +295,24 @@ function renderDist(dist) {
 
 // Prüft Formel und Aufgabenliste und aktualisiert die Anzeige.
 // Rückgabe: { ok, ast, tasks } oder { ok: false, error }
+// "Würfel prüfen" testet die GESPEICHERTE Formel: nur beim Bearbeiten,
+// und gesperrt, solange die Formel im Formular davon abweicht
+const normFormula = (f) => String(f || '').replace(/\s+/g, '').toLowerCase();
+function syncDiceCheck() {
+  const saved = editing && editing.tasks_per_day > 0 && editing.dice_expr;
+  $('dicecheck-box').hidden = !saved;
+  if (!saved) return;
+  const changed = normFormula(cf.formula.value) !== normFormula(editing.dice_expr);
+  $('open-dicecheck').disabled = changed;
+  $('dicecheck-hint').textContent = changed
+    ? `Die Formel wurde geändert. Geprüft werden kann nur die gespeicherte Formel (${editing.dice_expr}): erst speichern, dann prüfen.`
+    : 'Lässt den Server 1.000 oder 10.000 Probewürfe mit dieser Formel machen und prüft, ob der Würfel fair ist.';
+}
+
 function updateDiceUI() {
   const tpd = tasksPerDay();
   $('dice-set').hidden = tpd === 0;
+  syncDiceCheck();
   syncSkipSet();
   $('toggle-dist').setAttribute('aria-expanded', String(distOpen));
   $('toggle-dist').textContent = distOpen ? 'Verteilung ausblenden' : 'Verteilung anzeigen';
@@ -467,6 +483,7 @@ export function initEventForm() {
   cf = $('create-form');
   skipPicker = createSkipPicker($('skip-cal'), $('skip-summary'), onSkipChange);
   initTabs();
+  $('open-dicecheck').addEventListener('click', () => { if (editing) openDiceCheck(editing); });
   cf.start.addEventListener('change', syncSkipRange);
   cf.end.addEventListener('change', syncSkipRange);
   cf.addEventListener('input', (ev) => {
